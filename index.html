@@ -1,0 +1,731 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ConnectGlobal - Live Video Rooms</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <!-- Agora Web SDK v4 -->
+  <script src="https://download.agora.io/sdk/release/AgoraRTC_N-4.22.0.js"></script>
+  <style>
+    :root {
+      --bg-color: #0b1120;
+      --card-bg: #162033;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --accent: #10b981;
+      --danger: #ef4444;
+      --next-btn: #f59e0b;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --border: #283548;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Inter', sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      background-color: var(--bg-color);
+      color: var(--text-main);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow-x: hidden;
+    }
+
+    /* Header */
+    header {
+      background-color: var(--card-bg);
+      border-bottom: 1px solid var(--border);
+      padding: 0.9rem 1.25rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      position: sticky;
+      top: 0;
+      z-index: 50;
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 1.15rem;
+    }
+
+    .logo-icon {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, var(--primary), var(--accent));
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      color: #fff;
+    }
+
+    .coin-pill {
+      background-color: rgba(245, 158, 11, 0.15);
+      border: 1px solid rgba(245, 158, 11, 0.4);
+      color: #fbbf24;
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 700;
+    }
+
+    main {
+      max-width: 1140px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 1.5rem 1rem 2.5rem;
+      flex: 1;
+    }
+
+    .hero {
+      text-align: center;
+      margin-bottom: 2rem;
+    }
+
+    .hero h1 {
+      font-size: clamp(1.6rem, 4vw, 2.35rem);
+      font-weight: 800;
+      margin-bottom: 0.5rem;
+      color: #fff;
+    }
+
+    .hero p {
+      color: var(--text-muted);
+      font-size: 0.92rem;
+      max-width: 580px;
+      margin: 0 auto;
+    }
+
+    .section-title {
+      font-size: 1.15rem;
+      font-weight: 700;
+      margin-bottom: 1rem;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .grid-4 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 1rem;
+      margin-bottom: 2.25rem;
+    }
+
+    .card {
+      background-color: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 1.25rem;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 1rem;
+    }
+
+    .card h2 {
+      font-size: 1.1rem;
+      margin-bottom: 0.35rem;
+    }
+
+    .card p {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      line-height: 1.45;
+    }
+
+    .meta {
+      font-size: 0.78rem;
+      color: var(--accent);
+      font-weight: 600;
+      margin-bottom: 0.6rem;
+    }
+
+    .btn {
+      width: 100%;
+      padding: 0.72rem 1rem;
+      border: none;
+      border-radius: 10px;
+      font-weight: 600;
+      font-size: 0.9rem;
+      cursor: pointer;
+      color: #fff;
+      background-color: var(--primary);
+    }
+
+    .btn:hover {
+      background-color: var(--primary-hover);
+    }
+
+    .btn-green {
+      background-color: var(--accent);
+    }
+
+    .btn-secondary {
+      background-color: #334155;
+    }
+
+    /* Private Room Box */
+    .private-box {
+      background-color: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 1.5rem;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 1.5rem;
+      align-items: center;
+    }
+
+    .private-box h3 {
+      font-size: 1.25rem;
+      margin-bottom: 0.5rem;
+    }
+
+    .private-box p {
+      color: var(--text-muted);
+      font-size: 0.88rem;
+      line-height: 1.5;
+    }
+
+    .private-controls {
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+
+    .input-group {
+      display: flex;
+      gap: 8px;
+    }
+
+    .input {
+      flex: 1;
+      padding: 0.72rem 0.9rem;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background-color: var(--bg-color);
+      color: var(--text-main);
+      font-size: 0.9rem;
+      outline: none;
+    }
+
+    .input:focus {
+      border-color: var(--primary);
+    }
+
+    .btn-copy {
+      width: auto;
+      padding: 0 1rem;
+      background-color: #3b82f6;
+      border-radius: 10px;
+      font-size: 0.85rem;
+    }
+
+    /* FULLSCREEN CALL OVERLAY */
+    .call-screen {
+      display: none;
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      background-color: #000;
+      z-index: 999;
+      overflow: hidden;
+    }
+
+    .call-screen.active {
+      display: block;
+    }
+
+    .main-stage {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      background-color: #050811;
+    }
+
+    .video-slot {
+      width: 100%;
+      height: 100%;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .video-slot video {
+      width: 100% !important;
+      height: 100% !important;
+      object-fit: cover !important;
+    }
+
+    .pip-stage {
+      position: absolute;
+      top: 72px;
+      right: 16px;
+      width: 112px;
+      height: 158px;
+      border-radius: 14px;
+      overflow: hidden;
+      background-color: #162033;
+      border: 2px solid rgba(255, 255, 255, 0.28);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+      z-index: 20;
+      cursor: pointer;
+    }
+
+    .pip-stage .video-slot video {
+      object-fit: cover !important;
+    }
+
+    .slot-badge {
+      position: absolute;
+      bottom: 6px;
+      left: 6px;
+      background: rgba(0, 0, 0, 0.65);
+      color: #fff;
+      font-size: 0.7rem;
+      padding: 2px 7px;
+      border-radius: 6px;
+      pointer-events: none;
+      z-index: 5;
+    }
+
+    .pip-stage .slot-badge {
+      font-size: 0.62rem;
+      padding: 2px 5px;
+    }
+
+    .placeholder-label {
+      color: #cbd5e1;
+      font-size: 0.85rem;
+      text-align: center;
+      padding: 8px;
+      pointer-events: none;
+    }
+
+    .pip-stage .placeholder-label {
+      font-size: 0.68rem;
+    }
+
+    .call-top-bar {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      padding: 14px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: linear-gradient(to bottom, rgba(0, 0, 0, 0.72), transparent);
+      z-index: 25;
+    }
+
+    .room-pill {
+      background: rgba(15, 23, 42, 0.75);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: #fff;
+    }
+
+    .swap-hint {
+      background: rgba(15, 23, 42, 0.75);
+      color: #e2e8f0;
+      font-size: 0.74rem;
+      padding: 5px 10px;
+      border-radius: 999px;
+    }
+
+    .call-bottom-bar {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      padding: 18px 14px 26px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 16px;
+      background: linear-gradient(to top, rgba(0, 0, 0, 0.82), transparent);
+      z-index: 25;
+      flex-wrap: nowrap;
+    }
+
+    .action-btn {
+      height: 50px;
+      padding: 0 20px;
+      border-radius: 999px;
+      border: none;
+      font-weight: 700;
+      font-size: 0.9rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      color: #fff;
+      white-space: nowrap;
+    }
+
+    .btn-next {
+      background-color: var(--next-btn);
+      color: #0f172a;
+    }
+
+    .btn-end {
+      background-color: var(--danger);
+      color: #fff;
+    }
+
+    footer {
+      text-align: center;
+      padding: 1.25rem;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      border-top: 1px solid var(--border);
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="logo">
+      <div class="logo-icon">G</div>
+      <span>ConnectGlobal</span>
+    </div>
+    <div class="coin-pill">100 Coins</div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <h1>International Live Video Rooms</h1>
+      <p>Join random public video rooms or create a private invite room with low-heat mobile performance.</p>
+    </section>
+
+    <div class="section-title">Public Random Rooms</div>
+    <div class="grid-4">
+      <div class="card">
+        <div>
+          <div class="meta">2 Participants • Random</div>
+          <h2>1 vs 1 Room</h2>
+          <p>One-on-one random video call with instant Next matching.</p>
+        </div>
+        <button class="btn" onclick="openRoom('1 vs 1 Room', 'random_1v1', true)">Join 1 vs 1</button>
+      </div>
+
+      <div class="card">
+        <div>
+          <div class="meta">3 Participants • Random</div>
+          <h2>1 vs 2 Room</h2>
+          <p>Small three-person video chat room for quick conversations.</p>
+        </div>
+        <button class="btn" onclick="openRoom('1 vs 2 Room', 'random_1v2', true)">Join 1 vs 2</button>
+      </div>
+
+      <div class="card">
+        <div>
+          <div class="meta">5 Participants • Random</div>
+          <h2>1 vs 4 Room</h2>
+          <p>Five-person group room for lively international discussions.</p>
+        </div>
+        <button class="btn" onclick="openRoom('1 vs 4 Room', 'random_1v4', true)">Join 1 vs 4</button>
+      </div>
+
+      <div class="card">
+        <div>
+          <div class="meta">Unlimited • Random</div>
+          <h2>Unlimited Group</h2>
+          <p>Open multi-user lounge with low-resource video handling.</p>
+        </div>
+        <button class="btn" onclick="openRoom('Unlimited Group', 'random_unlimited', true)">Join Unlimited</button>
+      </div>
+    </div>
+
+    <div class="section-title">Custom Private Group</div>
+    <div class="private-box">
+      <div>
+        <h3>Invite-Only Private Room</h3>
+        <p>Only users with the exact room link or code can join. Ideal for friends and private circles.</p>
+      </div>
+      <div class="private-controls">
+        <div class="input-group">
+          <input type="text" id="privateInput" class="input" placeholder="Paste Room Link or Room Code" />
+          <button class="btn btn-copy" onclick="copyPrivateLink()">Copy Link</button>
+        </div>
+        <button class="btn btn-green" onclick="joinPrivate()">Join Private Group</button>
+        <button class="btn btn-secondary" onclick="createPrivate()">Generate Private Link</button>
+      </div>
+    </div>
+  </main>
+
+  <!-- Fullscreen Call Screen -->
+  <div class="call-screen" id="callScreen">
+    <div class="call-top-bar">
+      <div class="room-pill" id="roomBadge">Connecting...</div>
+      <div class="swap-hint">Tap small screen to swap</div>
+    </div>
+
+    <!-- Main Fullscreen Container -->
+    <div class="main-stage" id="mainStage"></div>
+
+    <!-- Floating Small PiP Container (Tap to Swap) -->
+    <div class="pip-stage" id="pipStage" onclick="swapViews()"></div>
+
+    <!-- Bottom Action Controls -->
+    <div class="call-bottom-bar">
+      <button class="action-btn btn-next" id="nextBtn" onclick="nextMatch()" style="display: none;">Next ⏭</button>
+      <button class="action-btn btn-end" onclick="leaveRoom()">End Call</button>
+    </div>
+  </div>
+
+  <footer>
+    ConnectGlobal • Low-Heat Mobile Video Experience
+  </footer>
+
+  <script>
+    const AGORA_APP_ID = "100128ac5f184dc296e6e135d41162c4";
+
+    let rtcClient = null;
+    let localAudioTrack = null;
+    let localVideoTrack = null;
+    let isSwapped = false;
+    let currentModePrefix = "random_1v1";
+    let currentLabel = "1 vs 1 Room";
+    let isRandomQueue = false;
+    let remoteUsersList = [];
+
+    const localSlot = document.createElement("div");
+    localSlot.className = "video-slot";
+    localSlot.innerHTML = `<div class="placeholder-label" id="localStatus">Starting Camera...</div><div class="slot-badge">You</div>`;
+
+    const remoteSlot = document.createElement("div");
+    remoteSlot.className = "video-slot";
+    remoteSlot.innerHTML = `<div class="placeholder-label" id="remoteStatus">Waiting for user...</div><div class="slot-badge" id="remoteBadge">Participant</div>`;
+
+    function renderViewLayout() {
+      const mainStage = document.getElementById("mainStage");
+      const pipStage = document.getElementById("pipStage");
+      if(!mainStage || !pipStage) return;
+      
+      mainStage.innerHTML = "";
+      pipStage.innerHTML = "";
+
+      if (!isSwapped) {
+        mainStage.appendChild(remoteSlot);
+        pipStage.appendChild(localSlot);
+      } else {
+        mainStage.appendChild(localSlot);
+        pipStage.appendChild(remoteSlot);
+      }
+
+      if (localVideoTrack) {
+        localVideoTrack.play(localSlot);
+      }
+      if (remoteUsersList.length > 0 && remoteUsersList[0].videoTrack) {
+        remoteUsersList[0].videoTrack.play(remoteSlot);
+      }
+    }
+
+    function swapViews() {
+      isSwapped = !isSwapped;
+      renderViewLayout();
+    }
+
+    function getMatchChannelName(prefix) {
+      const poolIndex = Math.floor(Math.random() * 5) + 1;
+      return `${prefix}_ch${poolIndex}`;
+    }
+
+    async function openRoom(label, channelKey, allowNext) {
+      currentLabel = label;
+      currentModePrefix = channelKey;
+      isRandomQueue = allowNext;
+      isSwapped = false;
+      
+      const nextBtn = document.getElementById("nextBtn");
+      const roomBadge = document.getElementById("roomBadge");
+      const remoteStatus = document.getElementById("remoteStatus");
+
+      if (nextBtn) nextBtn.style.display = allowNext ? "inline-flex" : "none";
+      if (roomBadge) roomBadge.innerText = `${label} • Connecting...`;
+      if (remoteStatus) remoteStatus.innerText = allowNext ? "Searching for match..." : "Waiting for participants...";
+
+      renderViewLayout();
+      const callScreen = document.getElementById("callScreen");
+      if (callScreen) callScreen.classList.add("active");
+
+      const channelName = allowNext ? getMatchChannelName(channelKey) : channelKey;
+      await connectAgora(channelName);
+    }
+
+    async function connectAgora(channelName) {
+      try {
+        await cleanupAgoraOnly();
+
+        rtcClient = AgoraRTC.createClient({ mode: "rtc", codec: "vp8" });
+        AgoraRTC.setParameter("ENABLE_AUTO_SIMULCAST", true);
+
+        rtcClient.on("user-published", async (user, mediaType) => {
+          await rtcClient.subscribe(user, mediaType);
+          if (!remoteUsersList.find(u => u.uid === user.uid)) {
+            remoteUsersList.push(user);
+          }
+          if (mediaType === "video") {
+            const remoteStatus = document.getElementById("remoteStatus");
+            if (remoteStatus) remoteStatus.style.display = "none";
+            user.videoTrack.play(remoteSlot);
+          }
+          if (mediaType === "audio") {
+            user.audioTrack.play();
+          }
+          const remoteBadge = document.getElementById("remoteBadge");
+          if (remoteBadge) remoteBadge.innerText = `User ${String(user.uid).slice(-4)}`;
+        });
+
+        rtcClient.on("user-unpublished", (user, mediaType) => {
+          if (mediaType === "video") {
+            const remoteStatus = document.getElementById("remoteStatus");
+            if (remoteStatus) {
+              remoteStatus.style.display = "block";
+              remoteStatus.innerText = "Camera off";
+            }
+          }
+        });
+
+        rtcClient.on("user-left", (user) => {
+          remoteUsersList = remoteUsersList.filter(u => u.uid !== user.uid);
+          const remoteStatus = document.getElementById("remoteStatus");
+          if (remoteStatus) {
+            remoteStatus.style.display = "block";
+            remoteStatus.innerText = isRandomQueue ? "User left. Tap Next for new match." : "User left the room.";
+          }
+        });
+
+        await rtcClient.join(AGORA_APP_ID, channelName, null, null);
+
+        [localAudioTrack, localVideoTrack] = await AgoraRTC.createMicrophoneAndCameraTracks(
+          { encoderConfig: "speech_low_quality" },
+          { encoderConfig: { width: 480, height: 360, frameRate: 15, bitrateMin: 150, bitrateMax: 350 } }
+        );
+
+        const localStatus = document.getElementById("localStatus");
+        if (localStatus) localStatus.style.display = "none";
+        localVideoTrack.play(localSlot);
+        await rtcClient.publish([localAudioTrack, localVideoTrack]);
+
+        const roomBadge = document.getElementById("roomBadge");
+        if (roomBadge) roomBadge.innerText = `${currentLabel} • Live`;
+      } catch (err) {
+        console.error("Agora / Permission Error:", err);
+        const roomBadge = document.getElementById("roomBadge");
+        const localStatus = document.getElementById("localStatus");
+        if (roomBadge) roomBadge.innerText = `${currentLabel} • Camera Error`;
+        if (localStatus) {
+          localStatus.style.display = "block";
+          localStatus.innerText = "Camera permission denied or unavailable";
+        }
+      }
+    }
+
+    async function nextMatch() {
+      if (!isRandomQueue) return;
+      const roomBadge = document.getElementById("roomBadge");
+      const remoteStatus = document.getElementById("remoteStatus");
+      if (roomBadge) roomBadge.innerText = `${currentLabel} • Next Match...`;
+      if (remoteStatus) {
+        remoteStatus.style.display = "block";
+        remoteStatus.innerText = "Connecting to next user...";
+      }
+      const nextChannel = getMatchChannelName(currentModePrefix);
+      await connectAgora(nextChannel);
+    }
+
+    async function cleanupAgoraOnly() {
+      remoteUsersList = [];
+      if (localAudioTrack) {
+        localAudioTrack.stop();
+        localAudioTrack.close();
+        localAudioTrack = null;
+      }
+      if (localVideoTrack) {
+        localVideoTrack.stop();
+        localVideoTrack.close();
+        localVideoTrack = null;
+      }
+      if (rtcClient) {
+        await rtcClient.leave();
+        rtcClient = null;
+      }
+    }
+
+    async function leaveRoom() {
+      const callScreen = document.getElementById("callScreen");
+      if (callScreen) callScreen.classList.remove("active");
+      await cleanupAgoraOnly();
+    }
+
+    function createPrivate() {
+      const code = "priv_" + Math.random().toString(36).substring(2, 8);
+      const baseUrl = window.location.origin + window.location.pathname;
+      const privateInput = document.getElementById("privateInput");
+      if (privateInput) privateInput.value = `${baseUrl}?room=${code}`;
+    }
+
+    function copyPrivateLink() {
+      const privateInput = document.getElementById("privateInput");
+      if (!privateInput || !privateInput.value) {
+        alert("Please generate or paste a room link first!");
+        return;
+      }
+      navigator.clipboard.writeText(privateInput.value).then(() => {
+        alert("Room link copied to clipboard!");
+      }).catch(() => {
+        privateInput.select();
+        document.execCommand("copy");
+        alert("Room link copied to clipboard!");
+      });
+    }
+
+    function joinPrivate() {
+      const privateInput = document.getElementById("privateInput");
+      const raw = privateInput ? privateInput.value.trim() : "";
+      if (!raw) {
+        alert("Please enter a room link or code.");
+        return;
+      }
+      let roomCode = raw;
+      try {
+        const parsed = new URL(raw);
+        if (parsed.searchParams.get("room")) {
+          roomCode = parsed.searchParams.get("room");
+        }
+      } catch (_) {}
+      openRoom("Private Group", roomCode, false);
+    }
+
+    window.addEventListener("DOMContentLoaded", () => {
+      const params = new URLSearchParams(window.location.search);
+      const roomParam = params.get("room");
+      if (roomParam) {
+        openRoom("Private Group", roomParam, false);
+      }
+    });
+  </script>
+</body>
+</html>
