@@ -313,12 +313,27 @@
       color: #cbd5e1;
       font-size: 0.85rem;
       text-align: center;
-      padding: 8px;
+      padding: 12px;
+      line-height: 1.45;
       pointer-events: none;
     }
 
     .pip-stage .placeholder-label {
       font-size: 0.68rem;
+      padding: 6px;
+    }
+
+    .retry-btn {
+      margin-top: 10px;
+      padding: 7px 14px;
+      border-radius: 999px;
+      border: none;
+      background: var(--primary);
+      color: #fff;
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+      pointer-events: auto;
     }
 
     .call-top-bar {
@@ -506,9 +521,11 @@
     let localVideoTrack = null;
     let isSwapped = false;
     let currentModePrefix = "random_1v1";
+    let currentChannelName = "random_1v1_ch1";
     let currentLabel = "1 vs 1 Room";
     let isRandomQueue = false;
     let remoteUsersList = [];
+    let isConnecting = false;
 
     const localSlot = document.createElement("div");
     localSlot.className = "video-slot";
@@ -518,11 +535,37 @@
     remoteSlot.className = "video-slot";
     remoteSlot.innerHTML = `<div class="placeholder-label" id="remoteStatus">Waiting for user...</div><div class="slot-badge" id="remoteBadge">Participant</div>`;
 
+    function setLocalMessage(msg, showRetry = false) {
+      localSlot.innerHTML = `
+        <div class="placeholder-label" id="localStatus">
+          <div>${msg}</div>
+          ${showRetry ? `<button type="button" class="retry-btn" onclick="event.stopPropagation(); retryMedia();">Retry Camera</button>` : ""}
+        </div>
+        <div class="slot-badge">You</div>
+      `;
+      if (!showRetry && localVideoTrack) {
+        localVideoTrack.play(localSlot);
+      }
+    }
+
+    function setRemoteMessage(msg) {
+      const badgeText = remoteUsersList.length > 0 && remoteUsersList[0].uid
+        ? `User ${String(remoteUsersList[0].uid).slice(-4)}`
+        : "Participant";
+      remoteSlot.innerHTML = `
+        <div class="placeholder-label" id="remoteStatus">${msg}</div>
+        <div class="slot-badge" id="remoteBadge">${badgeText}</div>
+      `;
+      if (remoteUsersList.length > 0 && remoteUsersList[0].videoTrack) {
+        remoteUsersList[0].videoTrack.play(remoteSlot);
+      }
+    }
+
     function renderViewLayout() {
       const mainStage = document.getElementById("mainStage");
       const pipStage = document.getElementById("pipStage");
-      if(!mainStage || !pipStage) return;
-      
+      if (!mainStage || !pipStage) return;
+
       mainStage.innerHTML = "";
       pipStage.innerHTML = "";
 
@@ -552,29 +595,99 @@
       return `${prefix}_ch${poolIndex}`;
     }
 
+    function getFriendlyMediaError(err) {
+      const code = (err && (err.code || err.name)) ? String(err.code || err.name) : "";
+      if (code.includes("PERMISSION_DENIED") || code.includes("NotAllowedError")) {
+        return "Camera/Mic permission blocked in browser";
+      }
+      if (code.includes("DEVICE_NOT_FOUND") || code.includes("NotFoundError")) {
+        return "No camera or microphone found on device";
+      }
+      if (code.includes("NOT_READABLE") || code.includes("TrackStartError") || code.includes("NotReadableError")) {
+        return "Camera is busy in another app";
+      }
+      if (code.includes("DYNAMIC_KEY") || code.includes("INVALID_TOKEN") || code.includes("CAN_NOT_GET_GATEWAY_SERVER")) {
+        return "Agora channel/token configuration check needed";
+      }
+      return "Camera permission denied or unavailable";
+    }
+
+    async function acquireAndPublishMedia(client) {
+      // Try audio + video first; if camera is busy/unavailable, still try audio so call doesn't completely fail
+      try {
+        [localAudioTrack, localVideoTrack] = await AgoraRTC.createMicrophoneAndCameraTracks(
+          { encoderConfig: "speech_low_quality" },
+          { encoderConfig: { width: 480, height: 360, frameRate: 15, bitrateMin: 150, bitrateMax: 350 } }
+        );
+        setLocalMessage("", false);
+        localVideoTrack.play(localSlot);
+        await client.publish([localAudioTrack, localVideoTrack]);
+        return { videoOk: true, audioOk: true };
+      } catch (camErr) {
+        console.warn("Camera+Mic failed, trying Mic only:", camErr);
+        try {
+          localAudioTrack = await AgoraRTC.createMicrophoneAudioTrack({ encoderConfig: "speech_low_quality" });
+          await client.publish([localAudioTrack]);
+          setLocalMessage(getFriendlyMediaError(camErr), true);
+          return { videoOk: false, audioOk: true, error: camErr };
+        } catch (micErr) {
+          setLocalMessage(getFriendlyMediaError(camErr || micErr), true);
+          return { videoOk: false, audioOk: false, error: camErr || micErr };
+        }
+      }
+    }
+
+    async function retryMedia() {
+      if (!rtcClient) {
+        await connectAgora(currentChannelName);
+        return;
+      }
+      setLocalMessage("Starting Camera...", false);
+      if (localAudioTrack) {
+        localAudioTrack.stop();
+        localAudioTrack.close();
+        localAudioTrack = null;
+      }
+      if (localVideoTrack) {
+        localVideoTrack.stop();
+        localVideoTrack.close();
+        localVideoTrack = null;
+      }
+      const res = await acquireAndPublishMedia(rtcClient);
+      const roomBadge = document.getElementById("roomBadge");
+      if (roomBadge) {
+        roomBadge.innerText = res.videoOk
+          ? `${currentLabel} • Live`
+          : (res.audioOk ? `${currentLabel} • Audio Only` : `${currentLabel} • Camera Error`);
+      }
+    }
+
     async function openRoom(label, channelKey, allowNext) {
+      if (isConnecting) return;
       currentLabel = label;
       currentModePrefix = channelKey;
       isRandomQueue = allowNext;
       isSwapped = false;
-      
+
       const nextBtn = document.getElementById("nextBtn");
       const roomBadge = document.getElementById("roomBadge");
-      const remoteStatus = document.getElementById("remoteStatus");
 
       if (nextBtn) nextBtn.style.display = allowNext ? "inline-flex" : "none";
       if (roomBadge) roomBadge.innerText = `${label} • Connecting...`;
-      if (remoteStatus) remoteStatus.innerText = allowNext ? "Searching for match..." : "Waiting for participants...";
+      setLocalMessage("Starting Camera...", false);
+      setRemoteMessage(allowNext ? "Searching for match..." : "Waiting for participants...");
 
       renderViewLayout();
       const callScreen = document.getElementById("callScreen");
       if (callScreen) callScreen.classList.add("active");
 
-      const channelName = allowNext ? getMatchChannelName(channelKey) : channelKey;
-      await connectAgora(channelName);
+      currentChannelName = allowNext ? getMatchChannelName(channelKey) : channelKey;
+      await connectAgora(currentChannelName);
     }
 
     async function connectAgora(channelName) {
+      if (isConnecting) return;
+      isConnecting = true;
       try {
         await cleanupAgoraOnly();
 
@@ -583,77 +696,62 @@
 
         rtcClient.on("user-published", async (user, mediaType) => {
           await rtcClient.subscribe(user, mediaType);
-          if (!remoteUsersList.find(u => u.uid === user.uid)) {
+          const idx = remoteUsersList.findIndex(u => u.uid === user.uid);
+          if (idx === -1) {
             remoteUsersList.push(user);
+          } else {
+            remoteUsersList[idx] = user;
           }
           if (mediaType === "video") {
-            const remoteStatus = document.getElementById("remoteStatus");
-            if (remoteStatus) remoteStatus.style.display = "none";
+            remoteSlot.innerHTML = `<div class="slot-badge" id="remoteBadge">User ${String(user.uid).slice(-4)}</div>`;
             user.videoTrack.play(remoteSlot);
           }
           if (mediaType === "audio") {
             user.audioTrack.play();
           }
-          const remoteBadge = document.getElementById("remoteBadge");
-          if (remoteBadge) remoteBadge.innerText = `User ${String(user.uid).slice(-4)}`;
         });
 
         rtcClient.on("user-unpublished", (user, mediaType) => {
           if (mediaType === "video") {
-            const remoteStatus = document.getElementById("remoteStatus");
-            if (remoteStatus) {
-              remoteStatus.style.display = "block";
-              remoteStatus.innerText = "Camera off";
-            }
+            setRemoteMessage("Camera off");
           }
         });
 
         rtcClient.on("user-left", (user) => {
           remoteUsersList = remoteUsersList.filter(u => u.uid !== user.uid);
-          const remoteStatus = document.getElementById("remoteStatus");
-          if (remoteStatus) {
-            remoteStatus.style.display = "block";
-            remoteStatus.innerText = isRandomQueue ? "User left. Tap Next for new match." : "User left the room.";
-          }
+          setRemoteMessage(isRandomQueue ? "User left. Tap Next for new match." : "User left the room.");
         });
 
         await rtcClient.join(AGORA_APP_ID, channelName, null, null);
 
-        [localAudioTrack, localVideoTrack] = await AgoraRTC.createMicrophoneAndCameraTracks(
-          { encoderConfig: "speech_low_quality" },
-          { encoderConfig: { width: 480, height: 360, frameRate: 15, bitrateMin: 150, bitrateMax: 350 } }
-        );
-
-        const localStatus = document.getElementById("localStatus");
-        if (localStatus) localStatus.style.display = "none";
-        localVideoTrack.play(localSlot);
-        await rtcClient.publish([localAudioTrack, localVideoTrack]);
-
+        const mediaStatus = await acquireAndPublishMedia(rtcClient);
         const roomBadge = document.getElementById("roomBadge");
-        if (roomBadge) roomBadge.innerText = `${currentLabel} • Live`;
+        if (roomBadge) {
+          if (mediaStatus.videoOk) {
+            roomBadge.innerText = `${currentLabel} • Live`;
+          } else if (mediaStatus.audioOk) {
+            roomBadge.innerText = `${currentLabel} • Audio Only`;
+          } else {
+            roomBadge.innerText = `${currentLabel} • Camera Error`;
+          }
+        }
       } catch (err) {
         console.error("Agora / Permission Error:", err);
         const roomBadge = document.getElementById("roomBadge");
-        const localStatus = document.getElementById("localStatus");
         if (roomBadge) roomBadge.innerText = `${currentLabel} • Camera Error`;
-        if (localStatus) {
-          localStatus.style.display = "block";
-          localStatus.innerText = "Camera permission denied or unavailable";
-        }
+        setLocalMessage(getFriendlyMediaError(err), true);
+      } finally {
+        isConnecting = false;
       }
     }
 
     async function nextMatch() {
-      if (!isRandomQueue) return;
+      if (!isRandomQueue || isConnecting) return;
       const roomBadge = document.getElementById("roomBadge");
-      const remoteStatus = document.getElementById("remoteStatus");
       if (roomBadge) roomBadge.innerText = `${currentLabel} • Next Match...`;
-      if (remoteStatus) {
-        remoteStatus.style.display = "block";
-        remoteStatus.innerText = "Connecting to next user...";
-      }
-      const nextChannel = getMatchChannelName(currentModePrefix);
-      await connectAgora(nextChannel);
+      setRemoteMessage("Connecting to next user...");
+      currentChannelName = getMatchChannelName(currentModePrefix);
+      await connectAgora(currentChannelName);
     }
 
     async function cleanupAgoraOnly() {
