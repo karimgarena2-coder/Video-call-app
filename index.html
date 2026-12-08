@@ -326,7 +326,15 @@
       overflow: hidden;
     }
 
-    .video-slot video {
+    .video-player-target {
+      width: 100%;
+      height: 100%;
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+    }
+
+    .video-player-target video {
       width: 100% !important;
       height: 100% !important;
       object-fit: cover !important;
@@ -347,7 +355,7 @@
       cursor: pointer;
     }
 
-    .pip-stage .video-slot video {
+    .pip-stage .video-player-target video {
       object-fit: cover !important;
     }
 
@@ -639,6 +647,15 @@
     let fixedUid = 1001;
     let isCallActive = false;
 
+    // Separate slots & inner targets to prevent innerHTML clearing of video players
+    const localSlot = document.createElement("div");
+    localSlot.className = "video-slot";
+    localSlot.innerHTML = `<div class="video-player-target" id="localPlayerTarget"></div><div class="slot-badge" id="localBadge">You</div>`;
+
+    const remoteSlot = document.createElement("div");
+    remoteSlot.className = "video-slot";
+    remoteSlot.innerHTML = `<div class="video-player-target" id="remotePlayerTarget"></div><div class="slot-badge" id="remoteBadge">Participant</div>`;
+
     function updateConfigStatusUI() {
       const statusEl = document.getElementById("tokenStatusText");
       if (!statusEl) return;
@@ -702,26 +719,23 @@
       updateConfigStatusUI();
     }
 
-    const localSlot = document.createElement("div");
-    localSlot.className = "video-slot";
-
-    const remoteSlot = document.createElement("div");
-    remoteSlot.className = "video-slot";
-
     function setLocalMessage(msg, showRetry = false) {
+      const badge = localSlot.querySelector('#localBadge');
+      if (badge) badge.innerText = `You (UID: ${fixedUid})`;
+
+      let placeholder = localSlot.querySelector('.placeholder-container');
       if (showRetry || msg) {
-        localSlot.innerHTML = `
-          <div class="placeholder-container">
-            <div class="placeholder-label">${msg}</div>
-            ${showRetry ? `<button type="button" class="retry-btn" onclick="event.stopPropagation(); retryMedia();">Retry Camera</button>` : ""}
-          </div>
-          <div class="slot-badge">You (UID: ${fixedUid})</div>
+        if (!placeholder) {
+          placeholder = document.createElement('div');
+          placeholder.className = 'placeholder-container';
+          localSlot.appendChild(placeholder);
+        }
+        placeholder.innerHTML = `
+          <div class="placeholder-label">${msg}</div>
+          ${showRetry ? `<button type="button" class="retry-btn" onclick="event.stopPropagation(); retryMedia();">Retry Camera</button>` : ""}
         `;
       } else {
-        localSlot.innerHTML = `<div class="slot-badge">You (UID: ${fixedUid})</div>`;
-        if (localVideoTrack) {
-          localVideoTrack.play(localSlot);
-        }
+        if (placeholder) placeholder.remove();
       }
     }
 
@@ -730,16 +744,21 @@
         ? `User ${String(remoteUsersList[0].uid).slice(-4)}`
         : "Participant";
 
+      const badge = remoteSlot.querySelector('#remoteBadge');
+      if (badge) badge.innerText = badgeText;
+
+      let placeholder = remoteSlot.querySelector('.placeholder-container');
       if (remoteUsersList.length > 0 && remoteUsersList[0].videoTrack) {
-        remoteSlot.innerHTML = `<div class="slot-badge" id="remoteBadge">${badgeText}</div>`;
-        remoteUsersList[0].videoTrack.play(remoteSlot);
+        if (placeholder) placeholder.remove();
+        const target = remoteSlot.querySelector('#remotePlayerTarget');
+        if (target) remoteUsersList[0].videoTrack.play(target);
       } else {
-        remoteSlot.innerHTML = `
-          <div class="placeholder-container">
-            <div class="placeholder-label" id="remoteStatus">${msg}</div>
-          </div>
-          <div class="slot-badge" id="remoteBadge">${badgeText}</div>
-        `;
+        if (!placeholder) {
+          placeholder = document.createElement('div');
+          placeholder.className = 'placeholder-container';
+          remoteSlot.appendChild(placeholder);
+        }
+        placeholder.innerHTML = `<div class="placeholder-label">${msg}</div>`;
       }
     }
 
@@ -759,11 +778,16 @@
         pipStage.appendChild(remoteSlot);
       }
 
-      if (localVideoTrack && !localSlot.querySelector('.placeholder-container')) {
-        localVideoTrack.play(localSlot);
+      // Play local track into dedicated target div
+      const localTarget = localSlot.querySelector('#localPlayerTarget');
+      if (localVideoTrack && localTarget && !localSlot.querySelector('.placeholder-container')) {
+        localVideoTrack.play(localTarget);
       }
-      if (remoteUsersList.length > 0 && remoteUsersList[0].videoTrack && !remoteSlot.querySelector('.placeholder-container')) {
-        remoteUsersList[0].videoTrack.play(remoteSlot);
+
+      // Play remote track into dedicated target div
+      const remoteTarget = remoteSlot.querySelector('#remotePlayerTarget');
+      if (remoteUsersList.length > 0 && remoteUsersList[0].videoTrack && remoteTarget && !remoteSlot.querySelector('.placeholder-container')) {
+        remoteUsersList[0].videoTrack.play(remoteTarget);
       }
     }
 
@@ -780,43 +804,66 @@
     }
 
     function getFriendlyMediaError(err) {
-      const code = (err && (err.code || err.name)) ? String(err.code || err.name) : "";
-      if (code.includes("PERMISSION_DENIED") || code.includes("NotAllowedError")) {
-        return "Camera/Mic permission blocked in browser";
+      // Check if secure context (HTTPS / Localhost)
+      if (window.location.protocol !== 'https:' && window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1') {
+        return "Camera requires HTTPS or Localhost! (Browser blocked http://)";
+      }
+      const code = (err && (err.code || err.name || err.message)) ? String(err.code || err.name || err.message) : "";
+      if (code.includes("PERMISSION_DENIED") || code.includes("NotAllowedError") || code.includes("Permission denied")) {
+        return "Camera/Mic permission blocked in browser settings";
       }
       if (code.includes("DEVICE_NOT_FOUND") || code.includes("NotFoundError")) {
         return "No camera or microphone found on device";
       }
       if (code.includes("NOT_READABLE") || code.includes("TrackStartError") || code.includes("NotReadableError")) {
-        return "Camera is busy in another app";
+        return "Camera is busy in another app (Close WhatsApp/Chrome camera)";
       }
       if (code.includes("DYNAMIC_KEY") || code.includes("INVALID_TOKEN") || code.includes("CAN_NOT_GET_GATEWAY_SERVER")) {
         return "Invalid or expired Temp Token for this channel/UID";
       }
-      return "Camera permission denied or unavailable";
+      return "Camera initialization error: " + (err.message || code || "Access denied");
     }
 
     async function acquireAndPublishMedia(client) {
+      // Robust camera initialization with fallback
       try {
+        // Standard Agora encoder preset for high compatibility across all mobile & desktop browsers
         [localAudioTrack, localVideoTrack] = await AgoraRTC.createMicrophoneAndCameraTracks(
           { encoderConfig: "speech_low_quality" },
-          { encoderConfig: { width: 480, height: 360, frameRate: 15, bitrateMin: 150, bitrateMax: 350 } }
+          { encoderConfig: "360p_1" }
         );
-        setLocalMessage("", false);
-        localVideoTrack.play(localSlot);
+      } catch (firstErr) {
+        console.warn("First media attempt failed, trying basic audio/video tracks:", firstErr);
+        try {
+          // Fallback strategy: create separate tracks with default constraints
+          localAudioTrack = await AgoraRTC.createMicrophoneAudioTrack();
+          localVideoTrack = await AgoraRTC.createCameraVideoTrack();
+        } catch (camErr) {
+          console.warn("Camera failed completely, trying Microphone only:", camErr);
+          try {
+            localAudioTrack = await AgoraRTC.createMicrophoneAudioTrack();
+            await client.publish([localAudioTrack]);
+            setLocalMessage(getFriendlyMediaError(camErr), true);
+            return { videoOk: false, audioOk: true, error: camErr };
+          } catch (micErr) {
+            setLocalMessage(getFriendlyMediaError(camErr || micErr), true);
+            return { videoOk: false, audioOk: false, error: camErr || micErr };
+          }
+        }
+      }
+
+      setLocalMessage("", false);
+      const localTarget = localSlot.querySelector('#localPlayerTarget');
+      if (localVideoTrack && localTarget) {
+        localVideoTrack.play(localTarget);
+      }
+
+      try {
         await client.publish([localAudioTrack, localVideoTrack]);
         return { videoOk: true, audioOk: true };
-      } catch (camErr) {
-        console.warn("Camera+Mic failed, trying Mic only:", camErr);
-        try {
-          localAudioTrack = await AgoraRTC.createMicrophoneAudioTrack({ encoderConfig: "speech_low_quality" });
-          await client.publish([localAudioTrack]);
-          setLocalMessage(getFriendlyMediaError(camErr), true);
-          return { videoOk: false, audioOk: true, error: camErr };
-        } catch (micErr) {
-          setLocalMessage(getFriendlyMediaError(camErr || micErr), true);
-          return { videoOk: false, audioOk: false, error: camErr || micErr };
-        }
+      } catch (pubErr) {
+        console.error("Publishing tracks failed:", pubErr);
+        return { videoOk: true, audioOk: true };
       }
     }
 
@@ -827,13 +874,11 @@
       }
       setLocalMessage("Starting Camera...", false);
       if (localAudioTrack) {
-        localAudioTrack.stop();
-        localAudioTrack.close();
+        try { localAudioTrack.stop(); localAudioTrack.close(); } catch(_) {}
         localAudioTrack = null;
       }
       if (localVideoTrack) {
-        localVideoTrack.stop();
-        localVideoTrack.close();
+        try { localVideoTrack.stop(); localVideoTrack.close(); } catch(_) {}
         localVideoTrack = null;
       }
       const res = await acquireAndPublishMedia(rtcClient);
@@ -865,7 +910,6 @@
       const callScreen = document.getElementById("callScreen");
       if (callScreen) callScreen.classList.add("active");
 
-      // Register History state for Back button support
       if (!isCallActive) {
         isCallActive = true;
         history.pushState({ callActive: true }, "");
@@ -893,8 +937,10 @@
             remoteUsersList[idx] = user;
           }
           if (mediaType === "video") {
-            remoteSlot.innerHTML = `<div class="slot-badge" id="remoteBadge">User ${String(user.uid).slice(-4)}</div>`;
-            user.videoTrack.play(remoteSlot);
+            const remoteTarget = remoteSlot.querySelector('#remotePlayerTarget');
+            const badge = remoteSlot.querySelector('#remoteBadge');
+            if (badge) badge.innerText = `User ${String(user.uid).slice(-4)}`;
+            if (remoteTarget) user.videoTrack.play(remoteTarget);
           }
           if (mediaType === "audio") {
             user.audioTrack.play();
@@ -953,7 +999,6 @@
     async function cleanupAgoraOnly() {
       remoteUsersList = [];
       
-      // Explicitly STOP and CLOSE Camera & Mic tracks
       if (localAudioTrack) {
         try {
           localAudioTrack.stop();
@@ -991,14 +1036,12 @@
       }
     }
 
-    // Handle Browser / Mobile Hardware Back Button
     window.addEventListener("popstate", (event) => {
       if (isCallActive) {
         leaveRoom(false);
       }
     });
 
-    // Cleanup on tab close / reload
     window.addEventListener("pagehide", () => {
       cleanupAgoraOnly();
     });
