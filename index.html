@@ -1,4 +1,4 @@
-,,,,,hii
+,,,, type
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -189,9 +189,9 @@
       gap: 8px;
     }
 
-    .grid-4 {
+    .grid-3 {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
       gap: 1rem;
       margin-bottom: 2.25rem;
     }
@@ -305,26 +305,56 @@
     }
 
     .call-screen.active {
-      display: block;
+      display: flex;
+      flex-direction: column;
     }
 
-    .main-stage {
+    /* Dynamic Stage Layouts */
+    .stage-container {
       position: absolute;
       inset: 0;
       width: 100%;
       height: 100%;
       background-color: #050811;
+      display: grid;
+      gap: 4px;
+      padding: 60px 4px 80px 4px;
     }
 
-    .video-slot {
+    /* 1v1 Mode */
+    .stage-1v1 {
+      padding: 0;
+      display: block;
+    }
+
+    /* 2x2 Grid (1 vs 3 - Total 4 people) */
+    .stage-grid-4 {
+      grid-template-columns: 1fr 1fr;
+      grid-template-rows: 1fr 1fr;
+    }
+
+    /* 3x3 Grid (1 vs 8 - Total 9 people) */
+    .stage-grid-9 {
+      grid-template-columns: 1fr 1fr 1fr;
+      grid-template-rows: 1fr 1fr 1fr;
+    }
+
+    .video-cell {
       width: 100%;
       height: 100%;
       position: relative;
+      background-color: #0f172a;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.1);
       display: flex;
       align-items: center;
       justify-content: center;
-      background-color: #050811;
-      overflow: hidden;
+    }
+
+    .stage-1v1 .video-cell.main-view {
+      border-radius: 0;
+      border: none;
     }
 
     .video-player-target {
@@ -341,6 +371,7 @@
       object-fit: cover !important;
     }
 
+    /* Floating PiP Stage for 1v1 */
     .pip-stage {
       position: absolute;
       top: 72px;
@@ -356,10 +387,6 @@
       cursor: pointer;
     }
 
-    .pip-stage .video-player-target video {
-      object-fit: cover !important;
-    }
-
     .slot-badge {
       position: absolute;
       bottom: 6px;
@@ -373,11 +400,6 @@
       z-index: 15;
     }
 
-    .pip-stage .slot-badge {
-      font-size: 0.62rem;
-      padding: 2px 5px;
-    }
-
     .placeholder-container {
       position: absolute;
       inset: 0;
@@ -385,35 +407,17 @@
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      padding: 20px;
+      padding: 10px;
       text-align: center;
       z-index: 10;
-      background-color: #050811;
+      background-color: #0f172a;
     }
 
     .placeholder-label {
       color: #cbd5e1;
-      font-size: 0.88rem;
-      line-height: 1.45;
+      font-size: 0.82rem;
+      line-height: 1.35;
       pointer-events: none;
-    }
-
-    .pip-stage .placeholder-label {
-      font-size: 0.68rem;
-      padding: 4px;
-    }
-
-    .retry-btn {
-      margin-top: 10px;
-      padding: 8px 16px;
-      border-radius: 999px;
-      border: none;
-      background: var(--primary);
-      color: #fff;
-      font-size: 0.8rem;
-      font-weight: 700;
-      cursor: pointer;
-      pointer-events: auto;
     }
 
     .call-top-bar {
@@ -425,12 +429,12 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      background: linear-gradient(to bottom, rgba(0, 0, 0, 0.75), transparent);
+      background: linear-gradient(to bottom, rgba(0, 0, 0, 0.85), transparent);
       z-index: 25;
     }
 
     .room-pill {
-      background: rgba(15, 23, 42, 0.75);
+      background: rgba(15, 23, 42, 0.85);
       border: 1px solid rgba(255, 255, 255, 0.14);
       padding: 6px 12px;
       border-radius: 999px;
@@ -440,7 +444,7 @@
     }
 
     .swap-hint {
-      background: rgba(15, 23, 42, 0.75);
+      background: rgba(15, 23, 42, 0.85);
       color: #e2e8f0;
       font-size: 0.74rem;
       padding: 5px 10px;
@@ -459,7 +463,6 @@
       gap: 16px;
       background: linear-gradient(to top, rgba(0, 0, 0, 0.85), transparent);
       z-index: 25;
-      flex-wrap: nowrap;
     }
 
     .action-btn {
@@ -510,36 +513,19 @@
   <main>
     <section class="hero">
       <h1>International Live Video Rooms</h1>
-      <p>Join random public video rooms or create a private invite room with low-heat mobile performance.</p>
+      <p>Join random public video rooms or create a Zoom-style private room with low-heat mobile performance.</p>
     </section>
 
     <!-- Temp Token & Channel Config for Testing -->
     <section class="token-box">
       <div class="token-header">
-        <span class="token-title">Agora Testing Config (Preset for demo-channel)</span>
-        <span class="token-hint" id="tokenStatusText">Config ready for demo-channel / UID 1001</span>
+        <span class="token-title">Agora Testing Config</span>
+        <span class="token-hint" id="tokenStatusText">Preset ready</span>
       </div>
       <div class="token-grid">
-        <input
-          type="text"
-          id="customChannelInput"
-          class="input"
-          value="demo-channel"
-          placeholder="Channel Name (e.g. demo-channel)"
-        />
-        <input
-          type="text"
-          id="customUidInput"
-          class="input"
-          value="1001"
-          placeholder="RTC UID (e.g. 1001)"
-        />
-        <input
-          type="text"
-          id="tempTokenInput"
-          class="input"
-          placeholder="Paste Temp Token here"
-        />
+        <input type="text" id="customChannelInput" class="input" value="demo-channel" placeholder="Channel Name" />
+        <input type="text" id="customUidInput" class="input" value="1001" placeholder="RTC UID" />
+        <input type="text" id="tempTokenInput" class="input" placeholder="Paste Temp Token here" />
       </div>
       <div class="token-actions">
         <button type="button" class="btn-small save" onclick="saveTempConfig()">Save Config</button>
@@ -548,73 +534,64 @@
     </section>
 
     <div class="section-title">Public Video Rooms</div>
-    <div class="grid-4">
+    <div class="grid-3">
       <div class="card">
         <div>
-          <div class="meta">2 Participants • Public</div>
+          <div class="meta">2 Participants • 1v1 Room</div>
           <h2>1 vs 1 Room</h2>
-          <p>Join demo video room with configured Agora token & credentials.</p>
+          <p>Full screen video chat with 1 remote participant and floating PiP view.</p>
         </div>
-        <button class="btn" onclick="openRoom('1 vs 1 Room', 'demo-channel', true)">Join 1 vs 1</button>
+        <button class="btn" onclick="openRoom('1 vs 1 Room', 'demo-channel', true, '1v1', 2)">Join 1 vs 1</button>
       </div>
 
       <div class="card">
         <div>
-          <div class="meta">3 Participants • Public</div>
-          <h2>1 vs 2 Room</h2>
-          <p>Small three-person video chat room for quick conversations.</p>
+          <div class="meta">4 Participants • 2x2 Grid</div>
+          <h2>1 vs 3 Room</h2>
+          <p>4 people screen (2 top, 2 bottom) for small group video calls.</p>
         </div>
-        <button class="btn" onclick="openRoom('1 vs 2 Room', 'demo-channel', true)">Join 1 vs 2</button>
+        <button class="btn" onclick="openRoom('1 vs 3 Room', 'demo-channel-4', true, 'grid-4', 4)">Join 1 vs 3</button>
       </div>
 
       <div class="card">
         <div>
-          <div class="meta">5 Participants • Public</div>
-          <h2>1 vs 4 Room</h2>
-          <p>Five-person group room for lively international discussions.</p>
+          <div class="meta">9 Participants • 3x3 Grid</div>
+          <h2>1 vs 8 Room</h2>
+          <p>Total 9 people layout (3 top, 3 middle, 3 bottom) for large group chat.</p>
         </div>
-        <button class="btn" onclick="openRoom('1 vs 4 Room', 'demo-channel', true)">Join 1 vs 4</button>
-      </div>
-
-      <div class="card">
-        <div>
-          <div class="meta">Unlimited • Public</div>
-          <h2>Unlimited Group</h2>
-          <p>Open multi-user lounge with low-resource video handling.</p>
-        </div>
-        <button class="btn" onclick="openRoom('Unlimited Group', 'demo-channel', true)">Join Unlimited</button>
+        <button class="btn" onclick="openRoom('1 vs 8 Room', 'demo-channel-9', true, 'grid-9', 9)">Join 1 vs 8</button>
       </div>
     </div>
 
-    <div class="section-title">Custom Private Group</div>
+    <div class="section-title">Custom Private Zoom-Style Room</div>
     <div class="private-box">
       <div>
-        <h3>Invite-Only Private Room</h3>
-        <p>Only users with the exact room link or code can join. Ideal for friends and private circles.</p>
+        <h3>Zoom-Style Private Room</h3>
+        <p>Dynamic multi-participant video conference with automatic layout scaling.</p>
       </div>
       <div class="private-controls">
         <div class="input-group">
           <input type="text" id="privateInput" class="input" placeholder="Paste Room Link or Room Code" />
           <button class="btn btn-copy" onclick="copyPrivateLink()">Copy Link</button>
         </div>
-        <button class="btn btn-green" onclick="joinPrivate()">Join Private Group</button>
+        <button class="btn btn-green" onclick="joinPrivate()">Join Private Zoom Room</button>
         <button class="btn btn-secondary" onclick="createPrivate()">Generate Private Link</button>
       </div>
     </div>
   </main>
 
-  <!-- Fullscreen Call Screen -->
+  <!-- FULLSCREEN CALL OVERLAY -->
   <div class="call-screen" id="callScreen">
     <div class="call-top-bar">
       <div class="room-pill" id="roomBadge">Connecting...</div>
-      <div class="swap-hint">Tap small screen to swap</div>
+      <div class="swap-hint" id="swapHint">Tap PiP to swap</div>
     </div>
 
-    <!-- Main Fullscreen Container -->
-    <div class="main-stage" id="mainStage"></div>
+    <!-- Main Container Grid/Stage -->
+    <div class="stage-container stage-1v1" id="stageContainer"></div>
 
-    <!-- Floating Small PiP Container (Tap to Swap) -->
-    <div class="pip-stage" id="pipStage" onclick="swapViews()"></div>
+    <!-- PiP Floating Box for 1v1 Mode -->
+    <div class="pip-stage" id="pipStage" onclick="swap1v1Views()" style="display: none;"></div>
 
     <!-- Bottom Action Controls -->
     <div class="call-bottom-bar">
@@ -641,6 +618,8 @@
     let currentChannelName = "demo-channel";
     let currentLabel = "1 vs 1 Room";
     let isRandomQueue = false;
+    let roomLayoutMode = "1v1"; // '1v1', 'grid-4', 'grid-9', 'zoom'
+    let maxCapacity = 2;
     let remoteUsersList = [];
     let isConnecting = false;
     let activeTempToken = null;
@@ -648,68 +627,51 @@
     let fixedUid = 1001;
     let isCallActive = false;
 
-    // Separate slots & inner targets to prevent innerHTML clearing of video players
-    const localSlot = document.createElement("div");
-    localSlot.className = "video-slot";
-    localSlot.innerHTML = `<div class="video-player-target" id="localPlayerTarget"></div><div class="slot-badge" id="localBadge">You</div>`;
-
-    const remoteSlot = document.createElement("div");
-    remoteSlot.className = "video-slot";
-    remoteSlot.innerHTML = `<div class="video-player-target" id="remotePlayerTarget"></div><div class="slot-badge" id="remoteBadge">Participant</div>`;
+    // Permanent local cell element
+    const localCell = document.createElement("div");
+    localCell.className = "video-cell";
+    localCell.id = "cell-local";
+    localCell.innerHTML = `<div class="video-player-target" id="localPlayerTarget"></div><div class="slot-badge" id="localBadge">You</div>`;
 
     function updateConfigStatusUI() {
       const statusEl = document.getElementById("tokenStatusText");
       if (!statusEl) return;
       let msg = [];
-      if (fixedChannelName) msg.push(`Channel: ${fixedChannelName}`);
+      if (fixedChannelName) msg.push(`Ch: ${fixedChannelName}`);
       if (fixedUid) msg.push(`UID: ${fixedUid}`);
-      if (activeTempToken) msg.push("Token: Saved");
+      if (activeTempToken) msg.push("Token Saved");
 
-      if (msg.length > 0) {
-        statusEl.innerText = msg.join(" | ");
-        statusEl.style.color = "#10b981";
-      } else {
-        statusEl.innerText = "No Temp Token set (using channel demo-channel & UID 1001)";
-        statusEl.style.color = "#94a3b8";
-      }
+      statusEl.innerText = msg.length > 0 ? msg.join(" | ") : "Default: demo-channel / 1001";
+      statusEl.style.color = activeTempToken ? "#10b981" : "#94a3b8";
     }
 
     function saveTempConfig() {
-      const tokenInput = document.getElementById("tempTokenInput");
-      const channelInput = document.getElementById("customChannelInput");
-      const uidInput = document.getElementById("customUidInput");
+      const tVal = document.getElementById("tempTokenInput")?.value.trim() || "";
+      const cVal = document.getElementById("customChannelInput")?.value.trim() || "demo-channel";
+      const uVal = document.getElementById("customUidInput")?.value.trim() || "1001";
 
-      const tVal = tokenInput ? tokenInput.value.trim() : "";
-      const cVal = channelInput ? channelInput.value.trim() : "demo-channel";
-      const uVal = uidInput ? uidInput.value.trim() : "1001";
-
-      activeTempToken = tVal ? tVal : null;
-      fixedChannelName = cVal ? cVal : "demo-channel";
+      activeTempToken = tVal || null;
+      fixedChannelName = cVal || "demo-channel";
       fixedUid = uVal && !isNaN(uVal) ? parseInt(uVal, 10) : uVal;
 
       try {
         if (tVal) localStorage.setItem(TOKEN_STORAGE_KEY, tVal);
         else localStorage.removeItem(TOKEN_STORAGE_KEY);
-
         localStorage.setItem(CHANNEL_STORAGE_KEY, fixedChannelName);
         localStorage.setItem(UID_STORAGE_KEY, String(fixedUid));
       } catch (_) {}
 
       updateConfigStatusUI();
-      alert("Configuration saved successfully!");
+      alert("Configuration saved!");
     }
 
     function clearTempConfig() {
       activeTempToken = null;
       fixedChannelName = "demo-channel";
       fixedUid = 1001;
-
-      const tokenInput = document.getElementById("tempTokenInput");
-      const channelInput = document.getElementById("customChannelInput");
-      const uidInput = document.getElementById("customUidInput");
-      if (tokenInput) tokenInput.value = "";
-      if (channelInput) channelInput.value = "demo-channel";
-      if (uidInput) uidInput.value = "1001";
+      document.getElementById("tempTokenInput").value = "";
+      document.getElementById("customChannelInput").value = "demo-channel";
+      document.getElementById("customUidInput").value = "1001";
 
       try {
         localStorage.removeItem(TOKEN_STORAGE_KEY);
@@ -720,182 +682,151 @@
       updateConfigStatusUI();
     }
 
-    function setLocalMessage(msg, showRetry = false) {
-      const badge = localSlot.querySelector('#localBadge');
-      if (badge) badge.innerText = `You (UID: ${fixedUid})`;
-
-      let placeholder = localSlot.querySelector('.placeholder-container');
-      if (showRetry || msg) {
-        if (!placeholder) {
-          placeholder = document.createElement('div');
-          placeholder.className = 'placeholder-container';
-          localSlot.appendChild(placeholder);
-        }
-        placeholder.innerHTML = `
-          <div class="placeholder-label">${msg}</div>
-          ${showRetry ? `<button type="button" class="retry-btn" onclick="event.stopPropagation(); retryMedia();">Retry Camera</button>` : ""}
-        `;
-      } else {
-        if (placeholder) placeholder.remove();
-      }
-    }
-
-    function setRemoteMessage(msg) {
-      const badgeText = remoteUsersList.length > 0 && remoteUsersList[0].uid
-        ? `User ${String(remoteUsersList[0].uid).slice(-4)}`
-        : "Participant";
-
-      const badge = remoteSlot.querySelector('#remoteBadge');
-      if (badge) badge.innerText = badgeText;
-
-      let placeholder = remoteSlot.querySelector('.placeholder-container');
-      if (remoteUsersList.length > 0 && remoteUsersList[0].videoTrack) {
-        if (placeholder) placeholder.remove();
-        const target = remoteSlot.querySelector('#remotePlayerTarget');
-        if (target) remoteUsersList[0].videoTrack.play(target);
-      } else {
-        if (!placeholder) {
-          placeholder = document.createElement('div');
-          placeholder.className = 'placeholder-container';
-          remoteSlot.appendChild(placeholder);
-        }
-        placeholder.innerHTML = `<div class="placeholder-label">${msg}</div>`;
-      }
-    }
-
-    function renderViewLayout() {
-      const mainStage = document.getElementById("mainStage");
-      const pipStage = document.getElementById("pipStage");
-      if (!mainStage || !pipStage) return;
-
-      mainStage.innerHTML = "";
-      pipStage.innerHTML = "";
-
-      if (!isSwapped) {
-        mainStage.appendChild(remoteSlot);
-        pipStage.appendChild(localSlot);
-      } else {
-        mainStage.appendChild(localSlot);
-        pipStage.appendChild(remoteSlot);
-      }
-
-      // Play local track into dedicated target div
-      const localTarget = localSlot.querySelector('#localPlayerTarget');
-      if (localVideoTrack && localTarget && !localSlot.querySelector('.placeholder-container')) {
-        localVideoTrack.play(localTarget);
-      }
-
-      // Play remote track into dedicated target div
-      const remoteTarget = remoteSlot.querySelector('#remotePlayerTarget');
-      if (remoteUsersList.length > 0 && remoteUsersList[0].videoTrack && remoteTarget && !remoteSlot.querySelector('.placeholder-container')) {
-        remoteUsersList[0].videoTrack.play(remoteTarget);
-      }
-    }
-
-    function swapViews() {
-      isSwapped = !isSwapped;
-      renderViewLayout();
-    }
-
-    function getMatchChannelName(prefix) {
-      if (fixedChannelName && fixedChannelName.trim().length > 0) {
-        return fixedChannelName.trim();
-      }
-      return prefix;
-    }
-
-    function getFriendlyMediaError(err) {
-      // Check if secure context (HTTPS / Localhost)
-      if (window.location.protocol !== 'https:' && window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1') {
-        return "Camera requires HTTPS or Localhost! (Browser blocked http://)";
-      }
-      const code = (err && (err.code || err.name || err.message)) ? String(err.code || err.name || err.message) : "";
-      if (code.includes("PERMISSION_DENIED") || code.includes("NotAllowedError") || code.includes("Permission denied")) {
-        return "Camera/Mic permission blocked in browser settings";
-      }
-      if (code.includes("DEVICE_NOT_FOUND") || code.includes("NotFoundError")) {
-        return "No camera or microphone found on device";
-      }
-      if (code.includes("NOT_READABLE") || code.includes("TrackStartError") || code.includes("NotReadableError")) {
-        return "Camera is busy in another app (Close WhatsApp/Chrome camera)";
-      }
-      if (code.includes("DYNAMIC_KEY") || code.includes("INVALID_TOKEN") || code.includes("CAN_NOT_GET_GATEWAY_SERVER")) {
-        return "Invalid or expired Temp Token for this channel/UID";
-      }
-      return "Camera initialization error: " + (err.message || code || "Access denied");
-    }
-
-    async function acquireAndPublishMedia(client) {
-      // Robust camera initialization with fallback
+    // Auto-acquire camera anytime call opens
+    async function startCameraAuto() {
+      if (localVideoTrack) return true;
       try {
-        // Standard Agora encoder preset for high compatibility across all mobile & desktop browsers
         [localAudioTrack, localVideoTrack] = await AgoraRTC.createMicrophoneAndCameraTracks(
           { encoderConfig: "speech_low_quality" },
           { encoderConfig: "360p_1" }
         );
-      } catch (firstErr) {
-        console.warn("First media attempt failed, trying basic audio/video tracks:", firstErr);
+      } catch (err) {
+        console.warn("Standard track creation failed, fallback to camera track:", err);
         try {
-          // Fallback strategy: create separate tracks with default constraints
           localAudioTrack = await AgoraRTC.createMicrophoneAudioTrack();
           localVideoTrack = await AgoraRTC.createCameraVideoTrack();
         } catch (camErr) {
-          console.warn("Camera failed completely, trying Microphone only:", camErr);
-          try {
-            localAudioTrack = await AgoraRTC.createMicrophoneAudioTrack();
-            await client.publish([localAudioTrack]);
-            setLocalMessage(getFriendlyMediaError(camErr), true);
-            return { videoOk: false, audioOk: true, error: camErr };
-          } catch (micErr) {
-            setLocalMessage(getFriendlyMediaError(camErr || micErr), true);
-            return { videoOk: false, audioOk: false, error: camErr || micErr };
-          }
+          console.error("Camera access error:", camErr);
+          setLocalPlaceholder("Camera error or permission denied.");
+          return false;
         }
       }
 
-      setLocalMessage("", false);
-      const localTarget = localSlot.querySelector('#localPlayerTarget');
-      if (localVideoTrack && localTarget) {
+      setLocalPlaceholder(null);
+      const target = localCell.querySelector("#localPlayerTarget");
+      if (localVideoTrack && target) {
+        localVideoTrack.play(target);
+      }
+      return true;
+    }
+
+    function setLocalPlaceholder(msg) {
+      let ph = localCell.querySelector('.placeholder-container');
+      if (msg) {
+        if (!ph) {
+          ph = document.createElement('div');
+          ph.className = 'placeholder-container';
+          localCell.appendChild(ph);
+        }
+        ph.innerHTML = `<div class="placeholder-label">${msg}</div>`;
+      } else if (ph) {
+        ph.remove();
+      }
+    }
+
+    function renderStage() {
+      const container = document.getElementById("stageContainer");
+      const pipStage = document.getElementById("pipStage");
+      const swapHint = document.getElementById("swapHint");
+      if (!container || !pipStage) return;
+
+      container.className = "stage-container";
+      container.innerHTML = "";
+      pipStage.innerHTML = "";
+      pipStage.style.display = "none";
+      if (swapHint) swapHint.style.display = "none";
+
+      let activeMode = roomLayoutMode;
+      if (activeMode === "zoom") {
+        const count = remoteUsersList.length + 1;
+        if (count <= 2) activeMode = "1v1";
+        else if (count <= 4) activeMode = "grid-4";
+        else activeMode = "grid-9";
+      }
+
+      if (activeMode === "1v1") {
+        container.classList.add("stage-1v1");
+        pipStage.style.display = "block";
+        if (swapHint) swapHint.style.display = "block";
+
+        const remoteCell = getOrCreateRemoteCell(0);
+
+        if (!isSwapped) {
+          remoteCell.classList.add("main-view");
+          container.appendChild(remoteCell);
+          pipStage.appendChild(localCell);
+        } else {
+          localCell.classList.add("main-view");
+          container.appendChild(localCell);
+          pipStage.appendChild(remoteCell);
+        }
+      } else if (activeMode === "grid-4") {
+        container.classList.add("stage-grid-4");
+        container.appendChild(localCell);
+        for (let i = 0; i < 3; i++) {
+          container.appendChild(getOrCreateRemoteCell(i));
+        }
+      } else if (activeMode === "grid-9") {
+        container.classList.add("stage-grid-9");
+        container.appendChild(localCell);
+        for (let i = 0; i < 8; i++) {
+          container.appendChild(getOrCreateRemoteCell(i));
+        }
+      }
+
+      // Re-play local track if needed
+      const localTarget = localCell.querySelector("#localPlayerTarget");
+      if (localVideoTrack && localTarget && !localCell.querySelector('.placeholder-container')) {
         localVideoTrack.play(localTarget);
       }
-
-      try {
-        await client.publish([localAudioTrack, localVideoTrack]);
-        return { videoOk: true, audioOk: true };
-      } catch (pubErr) {
-        console.error("Publishing tracks failed:", pubErr);
-        return { videoOk: true, audioOk: true };
-      }
     }
 
-    async function retryMedia() {
-      if (!rtcClient) {
-        await connectAgora(currentChannelName);
-        return;
-      }
-      setLocalMessage("Starting Camera...", false);
-      if (localAudioTrack) {
-        try { localAudioTrack.stop(); localAudioTrack.close(); } catch(_) {}
-        localAudioTrack = null;
-      }
-      if (localVideoTrack) {
-        try { localVideoTrack.stop(); localVideoTrack.close(); } catch(_) {}
-        localVideoTrack = null;
-      }
-      const res = await acquireAndPublishMedia(rtcClient);
-      const roomBadge = document.getElementById("roomBadge");
-      if (roomBadge) {
-        roomBadge.innerText = res.videoOk
-          ? `${currentLabel} • Live`
-          : (res.audioOk ? `${currentLabel} • Audio Only` : `${currentLabel} • Camera Error`);
-      }
+    function swap1v1Views() {
+      isSwapped = !isSwapped;
+      renderStage();
     }
 
-    async function openRoom(label, channelKey, allowNext) {
+    function getOrCreateRemoteCell(index) {
+      const id = `cell-remote-${index}`;
+      let cell = document.getElementById(id);
+      if (!cell) {
+        cell = document.createElement("div");
+        cell.className = "video-cell";
+        cell.id = id;
+        cell.innerHTML = `<div class="video-player-target" id="remoteTarget-${index}"></div><div class="slot-badge" id="remoteBadge-${index}">Slot ${index + 2}</div>`;
+      }
+
+      const user = remoteUsersList[index];
+      const badge = cell.querySelector(`#remoteBadge-${index}`);
+      let ph = cell.querySelector(".placeholder-container");
+
+      if (user) {
+        if (badge) badge.innerText = `User ${String(user.uid).slice(-4)}`;
+        if (ph) ph.remove();
+
+        const target = cell.querySelector(`#remoteTarget-${index}`);
+        if (user.videoTrack && target) {
+          user.videoTrack.play(target);
+        }
+      } else {
+        if (badge) badge.innerText = `Waiting...`;
+        if (!ph) {
+          ph = document.createElement('div');
+          ph.className = 'placeholder-container';
+          cell.appendChild(ph);
+        }
+        ph.innerHTML = `<div class="placeholder-label">Waiting for participant...</div>`;
+      }
+      return cell;
+    }
+
+    async function openRoom(label, channelKey, allowNext, layout = '1v1', capacity = 2) {
       if (isConnecting) return;
       currentLabel = label;
       currentModePrefix = channelKey;
       isRandomQueue = allowNext;
+      roomLayoutMode = layout;
+      maxCapacity = capacity;
       isSwapped = false;
 
       const nextBtn = document.getElementById("nextBtn");
@@ -903,20 +834,20 @@
 
       if (nextBtn) nextBtn.style.display = allowNext ? "inline-flex" : "none";
       if (roomBadge) roomBadge.innerText = `${label} • Connecting...`;
-      
-      setLocalMessage("Starting Camera...", false);
-      setRemoteMessage(allowNext ? "Searching for match..." : "Waiting for participants...");
 
-      renderViewLayout();
+      // Show call screen & start local camera immediately!
       const callScreen = document.getElementById("callScreen");
       if (callScreen) callScreen.classList.add("active");
+
+      renderStage();
+      await startCameraAuto();
 
       if (!isCallActive) {
         isCallActive = true;
         history.pushState({ callActive: true }, "");
       }
 
-      currentChannelName = getMatchChannelName(channelKey);
+      currentChannelName = (fixedChannelName && fixedChannelName.trim()) ? fixedChannelName.trim() : channelKey;
       await connectAgora(currentChannelName);
     }
 
@@ -924,7 +855,7 @@
       if (isConnecting) return;
       isConnecting = true;
       try {
-        await cleanupAgoraOnly();
+        await cleanupAgoraClientOnly();
 
         rtcClient = AgoraRTC.createClient({ mode: "rtc", codec: "vp8" });
         AgoraRTC.setParameter("ENABLE_AUTO_SIMULCAST", true);
@@ -932,57 +863,45 @@
         rtcClient.on("user-published", async (user, mediaType) => {
           await rtcClient.subscribe(user, mediaType);
           const idx = remoteUsersList.findIndex(u => u.uid === user.uid);
-          if (idx === -1) {
-            remoteUsersList.push(user);
-          } else {
-            remoteUsersList[idx] = user;
-          }
-          if (mediaType === "video") {
-            const remoteTarget = remoteSlot.querySelector('#remotePlayerTarget');
-            const badge = remoteSlot.querySelector('#remoteBadge');
-            if (badge) badge.innerText = `User ${String(user.uid).slice(-4)}`;
-            if (remoteTarget) user.videoTrack.play(remoteTarget);
-          }
+          if (idx === -1) remoteUsersList.push(user);
+          else remoteUsersList[idx] = user;
+
+          renderStage();
+
           if (mediaType === "audio") {
             user.audioTrack.play();
           }
         });
 
         rtcClient.on("user-unpublished", (user, mediaType) => {
-          if (mediaType === "video") {
-            setRemoteMessage("Camera off");
-          }
+          renderStage();
         });
 
         rtcClient.on("user-left", (user) => {
           remoteUsersList = remoteUsersList.filter(u => u.uid !== user.uid);
-          setRemoteMessage(isRandomQueue ? "User left. Tap Next for new match." : "User left the room.");
+          renderStage();
         });
 
-        const tokenToUse = (activeTempToken && activeTempToken.trim().length > 0)
-          ? activeTempToken.trim()
-          : null;
-
+        const tokenToUse = (activeTempToken && activeTempToken.trim()) ? activeTempToken.trim() : null;
         const uidToUse = (fixedUid !== null && fixedUid !== undefined) ? fixedUid : null;
 
         await rtcClient.join(AGORA_APP_ID, channelName, tokenToUse, uidToUse);
 
-        const mediaStatus = await acquireAndPublishMedia(rtcClient);
-        const roomBadge = document.getElementById("roomBadge");
-        if (roomBadge) {
-          if (mediaStatus.videoOk) {
-            roomBadge.innerText = `${currentLabel} • Live`;
-          } else if (mediaStatus.audioOk) {
-            roomBadge.innerText = `${currentLabel} • Audio Only`;
-          } else {
-            roomBadge.innerText = `${currentLabel} • Camera Error`;
+        if (localAudioTrack && localVideoTrack) {
+          try {
+            await rtcClient.publish([localAudioTrack, localVideoTrack]);
+          } catch (pubErr) {
+            console.warn("Publishing tracks:", pubErr);
           }
         }
-      } catch (err) {
-        console.error("Agora / Permission Error:", err);
+
         const roomBadge = document.getElementById("roomBadge");
-        if (roomBadge) roomBadge.innerText = `${currentLabel} • Camera Error`;
-        setLocalMessage(getFriendlyMediaError(err), true);
+        if (roomBadge) roomBadge.innerText = `${currentLabel} • Live`;
+
+      } catch (err) {
+        console.error("Agora RTC Connection Error:", err);
+        const roomBadge = document.getElementById("roomBadge");
+        if (roomBadge) roomBadge.innerText = `${currentLabel} • Camera/Token Alert`;
       } finally {
         isConnecting = false;
       }
@@ -992,34 +911,29 @@
       if (isConnecting) return;
       const roomBadge = document.getElementById("roomBadge");
       if (roomBadge) roomBadge.innerText = `${currentLabel} • Reconnecting...`;
-      setRemoteMessage("Connecting to room...");
-      currentChannelName = getMatchChannelName(currentModePrefix);
+      remoteUsersList = [];
+      renderStage();
+      currentChannelName = (fixedChannelName && fixedChannelName.trim()) ? fixedChannelName.trim() : currentModePrefix;
       await connectAgora(currentChannelName);
     }
 
-    async function cleanupAgoraOnly() {
+    async function cleanupAgoraClientOnly() {
       remoteUsersList = [];
-      
+      if (rtcClient) {
+        try { await rtcClient.leave(); } catch (_) {}
+        rtcClient = null;
+      }
+    }
+
+    async function cleanupAllMedia() {
+      await cleanupAgoraClientOnly();
       if (localAudioTrack) {
-        try {
-          localAudioTrack.stop();
-          localAudioTrack.close();
-        } catch (_) {}
+        try { localAudioTrack.stop(); localAudioTrack.close(); } catch (_) {}
         localAudioTrack = null;
       }
       if (localVideoTrack) {
-        try {
-          localVideoTrack.stop();
-          localVideoTrack.close();
-        } catch (_) {}
+        try { localVideoTrack.stop(); localVideoTrack.close(); } catch (_) {}
         localVideoTrack = null;
-      }
-
-      if (rtcClient) {
-        try {
-          await rtcClient.leave();
-        } catch (_) {}
-        rtcClient = null;
       }
     }
 
@@ -1027,7 +941,7 @@
       const callScreen = document.getElementById("callScreen");
       if (callScreen) callScreen.classList.remove("active");
 
-      await cleanupAgoraOnly();
+      await cleanupAllMedia();
 
       if (isCallActive) {
         isCallActive = false;
@@ -1037,21 +951,15 @@
       }
     }
 
-    window.addEventListener("popstate", (event) => {
-      if (isCallActive) {
-        leaveRoom(false);
-      }
+    window.addEventListener("popstate", () => {
+      if (isCallActive) leaveRoom(false);
     });
 
-    window.addEventListener("pagehide", () => {
-      cleanupAgoraOnly();
-    });
-    window.addEventListener("beforeunload", () => {
-      cleanupAgoraOnly();
-    });
+    window.addEventListener("pagehide", cleanupAllMedia);
+    window.addEventListener("beforeunload", cleanupAllMedia);
 
     function createPrivate() {
-      const code = "priv_" + Math.random().toString(36).substring(2, 8);
+      const code = "zoom_" + Math.random().toString(36).substring(2, 8);
       const baseUrl = window.location.origin + window.location.pathname;
       const privateInput = document.getElementById("privateInput");
       if (privateInput) privateInput.value = `${baseUrl}?room=${code}`;
@@ -1064,11 +972,11 @@
         return;
       }
       navigator.clipboard.writeText(privateInput.value).then(() => {
-        alert("Room link copied to clipboard!");
+        alert("Zoom room link copied!");
       }).catch(() => {
         privateInput.select();
         document.execCommand("copy");
-        alert("Room link copied to clipboard!");
+        alert("Zoom room link copied!");
       });
     }
 
@@ -1082,11 +990,9 @@
       let roomCode = raw;
       try {
         const parsed = new URL(raw);
-        if (parsed.searchParams.get("room")) {
-          roomCode = parsed.searchParams.get("room");
-        }
+        if (parsed.searchParams.get("room")) roomCode = parsed.searchParams.get("room");
       } catch (_) {}
-      openRoom("Private Group", roomCode, false);
+      openRoom("Private Zoom Room", roomCode, false, "zoom", 9);
     }
 
     window.addEventListener("DOMContentLoaded", () => {
@@ -1097,20 +1003,15 @@
 
         if (savedToken) {
           activeTempToken = savedToken;
-          const tokenInput = document.getElementById("tempTokenInput");
-          if (tokenInput) tokenInput.value = savedToken;
+          document.getElementById("tempTokenInput").value = savedToken;
         }
-
         if (savedChannel) {
           fixedChannelName = savedChannel;
-          const channelInput = document.getElementById("customChannelInput");
-          if (channelInput) channelInput.value = savedChannel;
+          document.getElementById("customChannelInput").value = savedChannel;
         }
-
         if (savedUid) {
           fixedUid = !isNaN(savedUid) ? parseInt(savedUid, 10) : savedUid;
-          const uidInput = document.getElementById("customUidInput");
-          if (uidInput) uidInput.value = savedUid;
+          document.getElementById("customUidInput").value = savedUid;
         }
       } catch (_) {}
       updateConfigStatusUI();
@@ -1118,7 +1019,7 @@
       const params = new URLSearchParams(window.location.search);
       const roomParam = params.get("room");
       if (roomParam) {
-        openRoom("Private Group", roomParam, false);
+        openRoom("Private Zoom Room", roomParam, false, "zoom", 9);
       }
     });
   </script>
