@@ -1,4 +1,4 @@
-,,,,,lk
+,,,,opp
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -8,6 +8,9 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <!-- Agora Web SDK v4 -->
   <script src="https://download.agora.io/sdk/release/AgoraRTC_N-4.22.0.js"></script>
+  <!-- Firebase Compat SDKs for Direct Solo Matchmaking -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
   <style>
     :root {
       --bg-color: #0b1120;
@@ -310,7 +313,6 @@
       flex-direction: column;
     }
 
-    /* Dynamic Stage Layouts */
     .stage-container {
       position: absolute;
       inset: 0;
@@ -517,13 +519,14 @@
 
     <section class="token-box">
       <div class="token-header">
-        <span class="token-title">Agora Testing Config</span>
+        <span class="token-title">Agora & Firebase Solo Matchmaking Config</span>
         <span class="token-hint" id="tokenStatusText">Preset ready</span>
       </div>
       <div class="token-grid">
-        <input type="text" id="customChannelInput" class="input" placeholder="Fixed Channel (Leave empty for pool)" />
+        <input type="text" id="customChannelInput" class="input" placeholder="Fixed Channel (Optional)" />
         <input type="text" id="customUidInput" class="input" placeholder="RTC UID (Auto-Generated if empty)" />
-        <input type="text" id="tempTokenInput" class="input" placeholder="Paste Temp Token here (if Certificate enabled)" />
+        <input type="text" id="tempTokenInput" class="input" placeholder="Temp Token (Optional if Certificate enabled)" />
+        <input type="text" id="firebaseDbUrlInput" class="input" placeholder="Firebase Realtime DB URL (https://...firebaseio.com)" />
       </div>
       <div class="token-actions">
         <button type="button" class="btn-small save" onclick="saveTempConfig()">Save Config</button>
@@ -535,11 +538,11 @@
     <div class="grid-3">
       <div class="card">
         <div>
-          <div class="meta">2 Participants • 1v1 Room</div>
+          <div class="meta">2 Participants • Direct Solo Pair</div>
           <h2>1 vs 1 Room</h2>
-          <p>1-on-1 video chat with pool/room rotation on Next when no fixed channel is locked.</p>
+          <p>Click Next to pair directly with someone waiting solo—no random empty room jump.</p>
         </div>
-        <button class="btn" onclick="openRoom('1 vs 1 Room', 'room_1v1', true, '1v1', 2)">Join 1 vs 1</button>
+        <button class="btn" onclick="openRoom('1 vs 1 Room', 'solo_1v1', true, '1v1', 2)">Join 1 vs 1</button>
       </div>
 
       <div class="card">
@@ -548,7 +551,7 @@
           <h2>1 vs 3 Room</h2>
           <p>4 people screen (2 top, 2 bottom) for small group video calls.</p>
         </div>
-        <button class="btn" onclick="openRoom('1 vs 3 Room', 'room_1v3', true, 'grid-4', 4)">Join 1 vs 3</button>
+        <button class="btn" onclick="openRoom('1 vs 3 Room', 'demo-channel-4', true, 'grid-4', 4)">Join 1 vs 3</button>
       </div>
 
       <div class="card">
@@ -557,7 +560,7 @@
           <h2>1 vs 8 Room</h2>
           <p>Total 9 people layout (3 top, 3 middle, 3 bottom) for large group chat.</p>
         </div>
-        <button class="btn" onclick="openRoom('1 vs 8 Room', 'room_1v8', true, 'grid-9', 9)">Join 1 vs 8</button>
+        <button class="btn" onclick="openRoom('1 vs 8 Room', 'demo-channel-9', true, 'grid-9', 9)">Join 1 vs 8</button>
       </div>
     </div>
 
@@ -599,16 +602,18 @@
 
   <script>
     const AGORA_APP_ID = "100128ac5f184dc296e6e135d41162c4";
+    const DEFAULT_FIREBASE_DB_URL = "https://video-call-app-1ca08-default-rtdb.firebaseio.com";
     const TOKEN_STORAGE_KEY = "agora_temp_token_test";
     const CHANNEL_STORAGE_KEY = "agora_custom_channel_test";
     const UID_STORAGE_KEY = "agora_custom_uid_test";
+    const FB_DB_STORAGE_KEY = "connectglobal_fb_db_url";
 
     let rtcClient = null;
     let localAudioTrack = null;
     let localVideoTrack = null;
     let isSwapped = false;
-    let currentModePrefix = "room_1v1";
-    let currentChannelName = "room_1v1_a";
+    let currentModePrefix = "solo_1v1";
+    let currentChannelName = "solo_1v1_main";
     let currentLabel = "1 vs 1 Room";
     let isRandomQueue = false;
     let roomLayoutMode = "1v1";
@@ -619,24 +624,44 @@
     let fixedChannelName = "";
     let fixedUid = Math.floor(10000 + Math.random() * 90000);
     let isCallActive = false;
-    let poolIndex = 0;
-    const POOL_SLOTS = ["a", "b", "c"];
+
+    let firebaseDbUrl = DEFAULT_FIREBASE_DB_URL;
+    let rtdb = null;
+    let myQueueRef = null;
+    let myInviteListenerRef = null;
+    let previousPeerUid = null;
 
     const localCell = document.createElement("div");
     localCell.className = "video-cell";
     localCell.id = "cell-local";
     localCell.innerHTML = `<div class="video-player-target" id="localPlayerTarget"></div><div class="slot-badge" id="localBadge">You (${fixedUid})</div>`;
 
+    function initFirebaseDbIfNeeded() {
+      const targetUrl = (firebaseDbUrl && firebaseDbUrl.trim().startsWith("https://"))
+        ? firebaseDbUrl.trim().replace(/\/+$/, "")
+        : DEFAULT_FIREBASE_DB_URL;
+      try {
+        if (!firebase.apps.length) {
+          firebase.initializeApp({ databaseURL: targetUrl });
+        }
+        rtdb = firebase.database();
+        return rtdb;
+      } catch (err) {
+        console.warn("Firebase DB init error:", err);
+        return null;
+      }
+    }
+
     function updateConfigStatusUI() {
       const statusEl = document.getElementById("tokenStatusText");
       if (!statusEl) return;
-      let msg = [];
-      msg.push(fixedChannelName ? `Fixed Ch: ${fixedChannelName}` : "Pool Mode (Next rotates slot)");
-      msg.push(`My UID: ${fixedUid}`);
-      if (activeTempToken) msg.push("Token Saved");
-
-      statusEl.innerText = msg.join(" | ");
-      statusEl.style.color = activeTempToken ? "#10b981" : "#94a3b8";
+      const parts = [];
+      parts.push(rtdb ? "Solo Queue: Live" : "Solo Queue: Local/Fallback");
+      parts.push(`My UID: ${fixedUid}`);
+      if (fixedChannelName) parts.push(`Fixed: ${fixedChannelName}`);
+      if (activeTempToken) parts.push("Token Saved");
+      statusEl.innerText = parts.join(" | ");
+      statusEl.style.color = rtdb ? "#10b981" : "#94a3b8";
 
       const badge = localCell.querySelector("#localBadge");
       if (badge) badge.innerText = `You (${fixedUid})`;
@@ -646,9 +671,12 @@
       const tVal = document.getElementById("tempTokenInput")?.value.trim() || "";
       const cVal = document.getElementById("customChannelInput")?.value.trim() || "";
       const uVal = document.getElementById("customUidInput")?.value.trim() || "";
+      const dbVal = document.getElementById("firebaseDbUrlInput")?.value.trim() || "";
 
       activeTempToken = tVal || null;
       fixedChannelName = cVal || "";
+      firebaseDbUrl = dbVal ? dbVal.replace(/\/+$/, "") : DEFAULT_FIREBASE_DB_URL;
+
       if (uVal && !isNaN(uVal)) {
         fixedUid = parseInt(uVal, 10);
       } else if (!uVal) {
@@ -662,9 +690,11 @@
         else localStorage.removeItem(TOKEN_STORAGE_KEY);
         if (cVal) localStorage.setItem(CHANNEL_STORAGE_KEY, fixedChannelName);
         else localStorage.removeItem(CHANNEL_STORAGE_KEY);
+        localStorage.setItem(FB_DB_STORAGE_KEY, firebaseDbUrl);
         localStorage.setItem(UID_STORAGE_KEY, String(fixedUid));
       } catch (_) {}
 
+      initFirebaseDbIfNeeded();
       updateConfigStatusUI();
       alert("Configuration saved!");
     }
@@ -672,29 +702,109 @@
     function clearTempConfig() {
       activeTempToken = null;
       fixedChannelName = "";
+      firebaseDbUrl = DEFAULT_FIREBASE_DB_URL;
       fixedUid = Math.floor(10000 + Math.random() * 90000);
 
       document.getElementById("tempTokenInput").value = "";
       document.getElementById("customChannelInput").value = "";
+      document.getElementById("firebaseDbUrlInput").value = DEFAULT_FIREBASE_DB_URL;
       document.getElementById("customUidInput").value = String(fixedUid);
 
       try {
         localStorage.removeItem(TOKEN_STORAGE_KEY);
         localStorage.removeItem(CHANNEL_STORAGE_KEY);
+        localStorage.setItem(FB_DB_STORAGE_KEY, DEFAULT_FIREBASE_DB_URL);
         localStorage.setItem(UID_STORAGE_KEY, String(fixedUid));
       } catch (_) {}
 
+      initFirebaseDbIfNeeded();
       updateConfigStatusUI();
     }
 
-    function resolveChannelName(prefix, rotateNext = false) {
+    async function clearMySoloQueueEntry() {
+      if (myInviteListenerRef) {
+        try { myInviteListenerRef.off(); } catch (_) {}
+        myInviteListenerRef = null;
+      }
+      if (myQueueRef) {
+        try { await myQueueRef.remove(); } catch (_) {}
+        myQueueRef = null;
+      }
+    }
+
+    async function findDirectSoloMatch(modeKey) {
       if (fixedChannelName && fixedChannelName.trim()) {
         return fixedChannelName.trim();
       }
-      if (rotateNext) {
-        poolIndex = (poolIndex + 1) % POOL_SLOTS.length;
+
+      const db = rtdb || initFirebaseDbIfNeeded();
+      if (!db) {
+        return `${modeKey}_direct`;
       }
-      return `${prefix}_${POOL_SLOTS[poolIndex]}`;
+
+      const queueRoot = db.ref(`solo_pool/${modeKey}`);
+      const myId = String(fixedUid);
+
+      await clearMySoloQueueEntry();
+
+      const inviteRef = db.ref(`solo_invites/${modeKey}/${myId}`);
+      myInviteListenerRef = inviteRef;
+
+      let matchedChannel = null;
+      inviteRef.on("value", async (snap) => {
+        const inv = snap.val();
+        if (inv && inv.channel && !matchedChannel) {
+          matchedChannel = inv.channel;
+          if (inv.peerUid) previousPeerUid = String(inv.peerUid);
+          await inviteRef.remove();
+          if (currentChannelName !== matchedChannel && isCallActive) {
+            currentChannelName = matchedChannel;
+            await connectAgora(matchedChannel);
+          }
+        }
+      });
+
+      const snap = await queueRoot.once("value");
+      const entries = snap.val() || {};
+      const candidates = Object.entries(entries)
+        .filter(([uidKey, data]) => {
+          if (!data || uidKey === myId) return false;
+          if (data.status !== "solo") return false;
+          if (previousPeerUid && uidKey === previousPeerUid) return false;
+          return true;
+        })
+        .sort((a, b) => (a[1].ts || 0) - (b[1].ts || 0));
+
+      if (candidates.length > 0) {
+        const [peerKey] = candidates[0];
+        const peerRef = queueRoot.child(peerKey);
+
+        const txResult = await peerRef.transaction((curr) => {
+          if (!curr || curr.status !== "solo") return curr;
+          return { ...curr, status: "paired", matchedWith: myId };
+        });
+
+        if (txResult.committed && txResult.snapshot.val()?.matchedWith === myId) {
+          const directChannel = `pair_${[myId, peerKey].sort().join("_")}_${Date.now().toString(36)}`;
+          previousPeerUid = peerKey;
+          await db.ref(`solo_invites/${modeKey}/${peerKey}`).set({
+            channel: directChannel,
+            peerUid: myId,
+            ts: Date.now()
+          });
+          return directChannel;
+        }
+      }
+
+      myQueueRef = queueRoot.child(myId);
+      await myQueueRef.set({
+        uid: fixedUid,
+        status: "solo",
+        ts: Date.now()
+      });
+      myQueueRef.onDisconnect().remove();
+
+      return `solo_wait_${modeKey}_${myId}`;
     }
 
     async function startCameraAuto() {
@@ -800,7 +910,7 @@
       const totalConnected = remoteUsersList.length + 1;
       const roomBadge = document.getElementById("roomBadge");
       if (roomBadge) {
-        roomBadge.innerText = `${currentLabel} [${currentChannelName}] • ${totalConnected} Connected`;
+        roomBadge.innerText = `${currentLabel} • ${totalConnected} Connected`;
       }
     }
 
@@ -838,7 +948,7 @@
           ph.className = 'placeholder-container';
           cell.appendChild(ph);
         }
-        ph.innerHTML = `<div class="placeholder-label">Waiting in ${currentChannelName}...</div>`;
+        ph.innerHTML = `<div class="placeholder-label">Waiting for solo match...</div>`;
       }
       return cell;
     }
@@ -851,18 +961,17 @@
       roomLayoutMode = layout;
       maxCapacity = capacity;
       isSwapped = false;
-      poolIndex = 0;
+      previousPeerUid = null;
 
       const nextBtn = document.getElementById("nextBtn");
       const roomBadge = document.getElementById("roomBadge");
 
       if (nextBtn) nextBtn.style.display = allowNext ? "inline-flex" : "none";
-      if (roomBadge) roomBadge.innerText = `${label} • Connecting...`;
+      if (roomBadge) roomBadge.innerText = `${label} • Finding solo match...`;
 
       const callScreen = document.getElementById("callScreen");
       if (callScreen) callScreen.classList.add("active");
 
-      currentChannelName = resolveChannelName(channelKey, false);
       renderStage();
       await startCameraAuto();
 
@@ -871,7 +980,34 @@
         history.pushState({ callActive: true }, "");
       }
 
+      if (roomLayoutMode === "1v1" && allowNext) {
+        currentChannelName = await findDirectSoloMatch(channelKey);
+      } else {
+        currentChannelName = (fixedChannelName && fixedChannelName.trim()) ? fixedChannelName.trim() : channelKey;
+      }
+
       await connectAgora(currentChannelName);
+    }
+
+    async function syncExistingRemoteUsers() {
+      if (!rtcClient || !rtcClient.remoteUsers) return;
+      for (const user of rtcClient.remoteUsers) {
+        if (user.hasAudio) {
+          try {
+            await rtcClient.subscribe(user, "audio");
+            if (user.audioTrack) user.audioTrack.play();
+          } catch (_) {}
+        }
+        if (user.hasVideo) {
+          try {
+            await rtcClient.subscribe(user, "video");
+          } catch (_) {}
+        }
+        const idx = remoteUsersList.findIndex(u => u.uid === user.uid);
+        if (idx === -1) remoteUsersList.push(user);
+        else remoteUsersList[idx] = user;
+      }
+      renderStage();
     }
 
     async function connectAgora(channelName) {
@@ -891,7 +1027,7 @@
 
           renderStage();
 
-          if (mediaType === "audio") {
+          if (mediaType === "audio" && user.audioTrack) {
             user.audioTrack.play();
           }
         });
@@ -918,7 +1054,7 @@
           }
         }
 
-        renderStage();
+        await syncExistingRemoteUsers();
 
       } catch (err) {
         console.error("Agora RTC Connection Error:", err);
@@ -932,10 +1068,16 @@
     async function nextMatch() {
       if (isConnecting) return;
       const roomBadge = document.getElementById("roomBadge");
-      if (roomBadge) roomBadge.innerText = `${currentLabel} • Next slot...`;
+      if (roomBadge) roomBadge.innerText = `${currentLabel} • Finding next solo user...`;
       remoteUsersList = [];
-      currentChannelName = resolveChannelName(currentModePrefix, true);
       renderStage();
+
+      if (roomLayoutMode === "1v1" && isRandomQueue) {
+        currentChannelName = await findDirectSoloMatch(currentModePrefix);
+      } else {
+        currentChannelName = (fixedChannelName && fixedChannelName.trim()) ? fixedChannelName.trim() : currentModePrefix;
+      }
+
       await connectAgora(currentChannelName);
     }
 
@@ -948,6 +1090,7 @@
     }
 
     async function cleanupAllMedia() {
+      await clearMySoloQueueEntry();
       await cleanupAgoraClientOnly();
       if (localAudioTrack) {
         try { localAudioTrack.stop(); localAudioTrack.close(); } catch (_) {}
@@ -1022,6 +1165,7 @@
         const savedToken = localStorage.getItem(TOKEN_STORAGE_KEY);
         const savedChannel = localStorage.getItem(CHANNEL_STORAGE_KEY);
         const savedUid = localStorage.getItem(UID_STORAGE_KEY);
+        const savedDbUrl = localStorage.getItem(FB_DB_STORAGE_KEY);
 
         if (savedToken) {
           activeTempToken = savedToken;
@@ -1031,6 +1175,11 @@
           fixedChannelName = savedChannel;
           document.getElementById("customChannelInput").value = savedChannel;
         }
+
+        firebaseDbUrl = (savedDbUrl && savedDbUrl.trim()) ? savedDbUrl.trim().replace(/\/+$/, "") : DEFAULT_FIREBASE_DB_URL;
+        document.getElementById("firebaseDbUrlInput").value = firebaseDbUrl;
+        initFirebaseDbIfNeeded();
+
         if (savedUid) {
           fixedUid = !isNaN(savedUid) ? parseInt(savedUid, 10) : savedUid;
           document.getElementById("customUidInput").value = String(fixedUid);
