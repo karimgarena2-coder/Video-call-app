@@ -1,4 +1,4 @@
-,,,,,,h
+,,,,,lk
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -161,6 +161,7 @@
     .token-actions {
       display: flex;
       gap: 10px;
+      flex-wrap: wrap;
     }
 
     .btn-small {
@@ -321,19 +322,16 @@
       padding: 60px 4px 80px 4px;
     }
 
-    /* 1v1 Mode */
     .stage-1v1 {
       padding: 0;
       display: block;
     }
 
-    /* 2x2 Grid (1 vs 3 - Total 4 people) */
     .stage-grid-4 {
       grid-template-columns: 1fr 1fr;
       grid-template-rows: 1fr 1fr;
     }
 
-    /* 3x3 Grid (1 vs 8 - Total 9 people) */
     .stage-grid-9 {
       grid-template-columns: 1fr 1fr 1fr;
       grid-template-rows: 1fr 1fr 1fr;
@@ -371,7 +369,6 @@
       object-fit: cover !important;
     }
 
-    /* Floating PiP Stage for 1v1 */
     .pip-stage {
       position: absolute;
       top: 72px;
@@ -431,6 +428,7 @@
       align-items: center;
       background: linear-gradient(to bottom, rgba(0, 0, 0, 0.85), transparent);
       z-index: 25;
+      gap: 8px;
     }
 
     .room-pill {
@@ -438,7 +436,7 @@
       border: 1px solid rgba(255, 255, 255, 0.14);
       padding: 6px 12px;
       border-radius: 999px;
-      font-size: 0.82rem;
+      font-size: 0.8rem;
       font-weight: 600;
       color: #fff;
     }
@@ -449,6 +447,7 @@
       font-size: 0.74rem;
       padding: 5px 10px;
       border-radius: 999px;
+      white-space: nowrap;
     }
 
     .call-bottom-bar {
@@ -516,16 +515,15 @@
       <p>Join random public video rooms or create a Zoom-style private room with low-heat mobile performance.</p>
     </section>
 
-    <!-- Temp Token & Channel Config for Testing -->
     <section class="token-box">
       <div class="token-header">
         <span class="token-title">Agora Testing Config</span>
         <span class="token-hint" id="tokenStatusText">Preset ready</span>
       </div>
       <div class="token-grid">
-        <input type="text" id="customChannelInput" class="input" value="demo-channel" placeholder="Channel Name" />
+        <input type="text" id="customChannelInput" class="input" placeholder="Fixed Channel (Leave empty for pool)" />
         <input type="text" id="customUidInput" class="input" placeholder="RTC UID (Auto-Generated if empty)" />
-        <input type="text" id="tempTokenInput" class="input" placeholder="Paste Temp Token here (Leave empty for App ID Testing)" />
+        <input type="text" id="tempTokenInput" class="input" placeholder="Paste Temp Token here (if Certificate enabled)" />
       </div>
       <div class="token-actions">
         <button type="button" class="btn-small save" onclick="saveTempConfig()">Save Config</button>
@@ -539,9 +537,9 @@
         <div>
           <div class="meta">2 Participants • 1v1 Room</div>
           <h2>1 vs 1 Room</h2>
-          <p>Full screen video chat with 1 remote participant and floating PiP view.</p>
+          <p>1-on-1 video chat with pool/room rotation on Next when no fixed channel is locked.</p>
         </div>
-        <button class="btn" onclick="openRoom('1 vs 1 Room', 'demo-channel', true, '1v1', 2)">Join 1 vs 1</button>
+        <button class="btn" onclick="openRoom('1 vs 1 Room', 'room_1v1', true, '1v1', 2)">Join 1 vs 1</button>
       </div>
 
       <div class="card">
@@ -550,7 +548,7 @@
           <h2>1 vs 3 Room</h2>
           <p>4 people screen (2 top, 2 bottom) for small group video calls.</p>
         </div>
-        <button class="btn" onclick="openRoom('1 vs 3 Room', 'demo-channel-4', true, 'grid-4', 4)">Join 1 vs 3</button>
+        <button class="btn" onclick="openRoom('1 vs 3 Room', 'room_1v3', true, 'grid-4', 4)">Join 1 vs 3</button>
       </div>
 
       <div class="card">
@@ -559,7 +557,7 @@
           <h2>1 vs 8 Room</h2>
           <p>Total 9 people layout (3 top, 3 middle, 3 bottom) for large group chat.</p>
         </div>
-        <button class="btn" onclick="openRoom('1 vs 8 Room', 'demo-channel-9', true, 'grid-9', 9)">Join 1 vs 8</button>
+        <button class="btn" onclick="openRoom('1 vs 8 Room', 'room_1v8', true, 'grid-9', 9)">Join 1 vs 8</button>
       </div>
     </div>
 
@@ -580,20 +578,15 @@
     </div>
   </main>
 
-  <!-- FULLSCREEN CALL OVERLAY -->
   <div class="call-screen" id="callScreen">
     <div class="call-top-bar">
       <div class="room-pill" id="roomBadge">Connecting...</div>
       <div class="swap-hint" id="swapHint">Tap PiP to swap</div>
     </div>
 
-    <!-- Main Container Grid/Stage -->
     <div class="stage-container stage-1v1" id="stageContainer"></div>
-
-    <!-- PiP Floating Box for 1v1 Mode -->
     <div class="pip-stage" id="pipStage" onclick="swap1v1Views()" style="display: none;"></div>
 
-    <!-- Bottom Action Controls -->
     <div class="call-bottom-bar">
       <button class="action-btn btn-next" id="nextBtn" onclick="nextMatch()" style="display: none;">Next ⏭</button>
       <button class="action-btn btn-end" onclick="leaveRoom(true)">End Call</button>
@@ -614,21 +607,21 @@
     let localAudioTrack = null;
     let localVideoTrack = null;
     let isSwapped = false;
-    let currentModePrefix = "demo-channel";
-    let currentChannelName = "demo-channel";
+    let currentModePrefix = "room_1v1";
+    let currentChannelName = "room_1v1_a";
     let currentLabel = "1 vs 1 Room";
     let isRandomQueue = false;
-    let roomLayoutMode = "1v1"; // '1v1', 'grid-4', 'grid-9', 'zoom'
+    let roomLayoutMode = "1v1";
     let maxCapacity = 2;
     let remoteUsersList = [];
     let isConnecting = false;
     let activeTempToken = null;
     let fixedChannelName = "";
-    // Default to a unique random UID per device/tab so users won't kick each other out
     let fixedUid = Math.floor(10000 + Math.random() * 90000);
     let isCallActive = false;
+    let poolIndex = 0;
+    const POOL_SLOTS = ["a", "b", "c"];
 
-    // Permanent local cell element
     const localCell = document.createElement("div");
     localCell.className = "video-cell";
     localCell.id = "cell-local";
@@ -638,7 +631,7 @@
       const statusEl = document.getElementById("tokenStatusText");
       if (!statusEl) return;
       let msg = [];
-      if (fixedChannelName) msg.push(`Ch: ${fixedChannelName}`);
+      msg.push(fixedChannelName ? `Fixed Ch: ${fixedChannelName}` : "Pool Mode (Next rotates slot)");
       msg.push(`My UID: ${fixedUid}`);
       if (activeTempToken) msg.push("Token Saved");
 
@@ -673,16 +666,16 @@
       } catch (_) {}
 
       updateConfigStatusUI();
-      alert("Configuration saved! Unique UID assigned for this device.");
+      alert("Configuration saved!");
     }
 
     function clearTempConfig() {
       activeTempToken = null;
       fixedChannelName = "";
       fixedUid = Math.floor(10000 + Math.random() * 90000);
-      
+
       document.getElementById("tempTokenInput").value = "";
-      document.getElementById("customChannelInput").value = "demo-channel";
+      document.getElementById("customChannelInput").value = "";
       document.getElementById("customUidInput").value = String(fixedUid);
 
       try {
@@ -694,7 +687,16 @@
       updateConfigStatusUI();
     }
 
-    // Auto-acquire camera anytime call opens
+    function resolveChannelName(prefix, rotateNext = false) {
+      if (fixedChannelName && fixedChannelName.trim()) {
+        return fixedChannelName.trim();
+      }
+      if (rotateNext) {
+        poolIndex = (poolIndex + 1) % POOL_SLOTS.length;
+      }
+      return `${prefix}_${POOL_SLOTS[poolIndex]}`;
+    }
+
     async function startCameraAuto() {
       if (localVideoTrack) {
         const target = localCell.querySelector("#localPlayerTarget");
@@ -790,17 +792,15 @@
         }
       }
 
-      // Re-play local track if needed
       const localTarget = localCell.querySelector("#localPlayerTarget");
       if (localVideoTrack && localTarget && !localCell.querySelector('.placeholder-container')) {
         localVideoTrack.play(localTarget);
       }
 
-      // Update room badge count
       const totalConnected = remoteUsersList.length + 1;
       const roomBadge = document.getElementById("roomBadge");
       if (roomBadge) {
-        roomBadge.innerText = `${currentLabel} • ${totalConnected} Connected`;
+        roomBadge.innerText = `${currentLabel} [${currentChannelName}] • ${totalConnected} Connected`;
       }
     }
 
@@ -838,7 +838,7 @@
           ph.className = 'placeholder-container';
           cell.appendChild(ph);
         }
-        ph.innerHTML = `<div class="placeholder-label">Waiting for participant...</div>`;
+        ph.innerHTML = `<div class="placeholder-label">Waiting in ${currentChannelName}...</div>`;
       }
       return cell;
     }
@@ -851,6 +851,7 @@
       roomLayoutMode = layout;
       maxCapacity = capacity;
       isSwapped = false;
+      poolIndex = 0;
 
       const nextBtn = document.getElementById("nextBtn");
       const roomBadge = document.getElementById("roomBadge");
@@ -858,10 +859,10 @@
       if (nextBtn) nextBtn.style.display = allowNext ? "inline-flex" : "none";
       if (roomBadge) roomBadge.innerText = `${label} • Connecting...`;
 
-      // Show call screen & start local camera immediately!
       const callScreen = document.getElementById("callScreen");
       if (callScreen) callScreen.classList.add("active");
 
+      currentChannelName = resolveChannelName(channelKey, false);
       renderStage();
       await startCameraAuto();
 
@@ -870,7 +871,6 @@
         history.pushState({ callActive: true }, "");
       }
 
-      currentChannelName = (fixedChannelName && fixedChannelName.trim()) ? fixedChannelName.trim() : channelKey;
       await connectAgora(currentChannelName);
     }
 
@@ -896,7 +896,7 @@
           }
         });
 
-        rtcClient.on("user-unpublished", (user, mediaType) => {
+        rtcClient.on("user-unpublished", () => {
           renderStage();
         });
 
@@ -923,7 +923,7 @@
       } catch (err) {
         console.error("Agora RTC Connection Error:", err);
         const roomBadge = document.getElementById("roomBadge");
-        if (roomBadge) roomBadge.innerText = `${currentLabel} • Join Error (Check Token/UID)`;
+        if (roomBadge) roomBadge.innerText = `${currentLabel} • Join Error (Check Token/Certificate)`;
       } finally {
         isConnecting = false;
       }
@@ -932,10 +932,10 @@
     async function nextMatch() {
       if (isConnecting) return;
       const roomBadge = document.getElementById("roomBadge");
-      if (roomBadge) roomBadge.innerText = `${currentLabel} • Reconnecting...`;
+      if (roomBadge) roomBadge.innerText = `${currentLabel} • Next slot...`;
       remoteUsersList = [];
+      currentChannelName = resolveChannelName(currentModePrefix, true);
       renderStage();
-      currentChannelName = (fixedChannelName && fixedChannelName.trim()) ? fixedChannelName.trim() : currentModePrefix;
       await connectAgora(currentChannelName);
     }
 
