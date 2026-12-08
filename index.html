@@ -110,11 +110,11 @@
       background-color: var(--card-bg);
       border: 1px solid var(--border);
       border-radius: 14px;
-      padding: 1rem 1.25rem;
+      padding: 1.25rem;
       margin-bottom: 2rem;
       display: flex;
       flex-direction: column;
-      gap: 0.75rem;
+      gap: 0.85rem;
     }
 
     .token-header {
@@ -126,25 +126,24 @@
     }
 
     .token-title {
-      font-size: 0.92rem;
+      font-size: 0.95rem;
       font-weight: 700;
       color: #fbbf24;
     }
 
     .token-hint {
-      font-size: 0.78rem;
+      font-size: 0.8rem;
       color: var(--text-muted);
     }
 
-    .token-row {
-      display: flex;
-      gap: 8px;
-      flex-wrap: wrap;
+    .token-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 10px;
     }
 
     .input {
-      flex: 1;
-      min-width: 200px;
+      width: 100%;
       padding: 0.7rem 0.9rem;
       border-radius: 10px;
       border: 1px solid var(--border);
@@ -158,12 +157,17 @@
       border-color: var(--primary);
     }
 
+    .token-actions {
+      display: flex;
+      gap: 10px;
+    }
+
     .btn-small {
-      padding: 0.7rem 1rem;
+      padding: 0.7rem 1.2rem;
       border: none;
       border-radius: 10px;
       font-weight: 700;
-      font-size: 0.84rem;
+      font-size: 0.85rem;
       cursor: pointer;
       color: #fff;
       background-color: #334155;
@@ -489,63 +493,73 @@
     <!-- Temp Token & Channel Config for Testing -->
     <section class="token-box">
       <div class="token-header">
-        <span class="token-title">Agora Testing Config (Temp Token & Fixed Channel)</span>
-        <span class="token-hint" id="tokenStatusText">No Temp Token set (using null)</span>
+        <span class="token-title">Agora Testing Config (Preset for demo-channel)</span>
+        <span class="token-hint" id="tokenStatusText">Config ready for demo-channel / UID 1001</span>
       </div>
-      <div class="token-row">
+      <div class="token-grid">
         <input
           type="text"
           id="customChannelInput"
           class="input"
-          placeholder="Fixed Channel Name (e.g. room1 - optional for Temp Token)"
+          value="demo-channel"
+          placeholder="Channel Name (e.g. demo-channel)"
+        />
+        <input
+          type="text"
+          id="customUidInput"
+          class="input"
+          value="1001"
+          placeholder="RTC UID (e.g. 1001)"
         />
         <input
           type="text"
           id="tempTokenInput"
           class="input"
-          placeholder="Paste Agora Temp Token here"
+          placeholder="Paste Temp Token here"
         />
+      </div>
+      <div class="token-actions">
         <button type="button" class="btn-small save" onclick="saveTempConfig()">Save Config</button>
         <button type="button" class="btn-small" onclick="clearTempConfig()">Clear</button>
       </div>
     </section>
 
-    <div class="section-title">Public Random Rooms</div>
+    <div class="section-title">Public Video Rooms</div>
     <div class="grid-4">
       <div class="card">
         <div>
-          <div class="meta">2 Participants • Random</div>
+          <div class="meta">2 Participants • Public</div>
           <h2>1 vs 1 Room</h2>
-          <p>One-on-one random video call with instant Next matching.</p>
+          <p>Join demo video room with configured Agora token & credentials.</p>
         </div>
-        <button class="btn" onclick="openRoom('1 vs 1 Room', 'random_1v1', true)">Join 1 vs 1</button>
+        <button class="btn" onclick="openRoom('1 vs 1 Room', 'demo-channel', true)">Join 1 vs 1</button>
       </div>
 
       <div class="card">
         <div>
-          <div class="meta">3 Participants • Random</div>
+          <div class="meta">3 Participants • Public</div>
           <h2>1 vs 2 Room</h2>
           <p>Small three-person video chat room for quick conversations.</p>
         </div>
-        <button class="btn" onclick="openRoom('1 vs 2 Room', 'random_1v2', true)">Join 1 vs 2</button>
+        <button class="btn" onclick="openRoom('1 vs 2 Room', 'demo-channel', true)">Join 1 vs 2</button>
       </div>
 
       <div class="card">
         <div>
-          <div class="meta">5 Participants • Random</div>
+          <div class="meta">5 Participants • Public</div>
           <h2>1 vs 4 Room</h2>
           <p>Five-person group room for lively international discussions.</p>
         </div>
-        <button class="btn" onclick="openRoom('1 vs 4 Room', 'random_1v4', true)">Join 1 vs 4</button>
+        <button class="btn" onclick="openRoom('1 vs 4 Room', 'demo-channel', true)">Join 1 vs 4</button>
       </div>
 
       <div class="card">
         <div>
-          <div class="meta">Unlimited • Random</div>
+          <div class="meta">Unlimited • Public</div>
           <h2>Unlimited Group</h2>
           <p>Open multi-user lounge with low-resource video handling.</p>
         </div>
-        <button class="btn" onclick="openRoom('Unlimited Group', 'random_unlimited', true)">Join Unlimited</button>
+        <button class="btn" onclick="openRoom('Unlimited Group', 'demo-channel', true)">Join Unlimited</button>
       </div>
     </div>
 
@@ -594,32 +608,35 @@
     const AGORA_APP_ID = "100128ac5f184dc296e6e135d41162c4";
     const TOKEN_STORAGE_KEY = "agora_temp_token_test";
     const CHANNEL_STORAGE_KEY = "agora_custom_channel_test";
+    const UID_STORAGE_KEY = "agora_custom_uid_test";
 
     let rtcClient = null;
     let localAudioTrack = null;
     let localVideoTrack = null;
     let isSwapped = false;
-    let currentModePrefix = "random_1v1";
-    let currentChannelName = "random_1v1_ch1";
+    let currentModePrefix = "demo-channel";
+    let currentChannelName = "demo-channel";
     let currentLabel = "1 vs 1 Room";
     let isRandomQueue = false;
     let remoteUsersList = [];
     let isConnecting = false;
     let activeTempToken = null;
-    let fixedChannelName = null;
+    let fixedChannelName = "demo-channel";
+    let fixedUid = 1001;
 
     function updateConfigStatusUI() {
       const statusEl = document.getElementById("tokenStatusText");
       if (!statusEl) return;
       let msg = [];
       if (fixedChannelName) msg.push(`Channel: ${fixedChannelName}`);
+      if (fixedUid) msg.push(`UID: ${fixedUid}`);
       if (activeTempToken) msg.push("Token: Saved");
 
       if (msg.length > 0) {
         statusEl.innerText = msg.join(" | ");
         statusEl.style.color = "#10b981";
       } else {
-        statusEl.innerText = "No Temp Token or Fixed Channel set (using random channels & null token)";
+        statusEl.innerText = "No Temp Token set (using channel demo-channel & UID 1001)";
         statusEl.style.color = "#94a3b8";
       }
     }
@@ -627,19 +644,22 @@
     function saveTempConfig() {
       const tokenInput = document.getElementById("tempTokenInput");
       const channelInput = document.getElementById("customChannelInput");
+      const uidInput = document.getElementById("customUidInput");
 
       const tVal = tokenInput ? tokenInput.value.trim() : "";
-      const cVal = channelInput ? channelInput.value.trim() : "";
+      const cVal = channelInput ? channelInput.value.trim() : "demo-channel";
+      const uVal = uidInput ? uidInput.value.trim() : "1001";
 
       activeTempToken = tVal ? tVal : null;
-      fixedChannelName = cVal ? cVal : null;
+      fixedChannelName = cVal ? cVal : "demo-channel";
+      fixedUid = uVal && !isNaN(uVal) ? parseInt(uVal, 10) : uVal;
 
       try {
         if (tVal) localStorage.setItem(TOKEN_STORAGE_KEY, tVal);
         else localStorage.removeItem(TOKEN_STORAGE_KEY);
 
-        if (cVal) localStorage.setItem(CHANNEL_STORAGE_KEY, cVal);
-        else localStorage.removeItem(CHANNEL_STORAGE_KEY);
+        localStorage.setItem(CHANNEL_STORAGE_KEY, fixedChannelName);
+        localStorage.setItem(UID_STORAGE_KEY, String(fixedUid));
       } catch (_) {}
 
       updateConfigStatusUI();
@@ -648,16 +668,20 @@
 
     function clearTempConfig() {
       activeTempToken = null;
-      fixedChannelName = null;
+      fixedChannelName = "demo-channel";
+      fixedUid = 1001;
 
       const tokenInput = document.getElementById("tempTokenInput");
       const channelInput = document.getElementById("customChannelInput");
+      const uidInput = document.getElementById("customUidInput");
       if (tokenInput) tokenInput.value = "";
-      if (channelInput) channelInput.value = "";
+      if (channelInput) channelInput.value = "demo-channel";
+      if (uidInput) uidInput.value = "1001";
 
       try {
         localStorage.removeItem(TOKEN_STORAGE_KEY);
         localStorage.removeItem(CHANNEL_STORAGE_KEY);
+        localStorage.removeItem(UID_STORAGE_KEY);
       } catch (_) {}
 
       updateConfigStatusUI();
@@ -677,7 +701,7 @@
           <div>${msg}</div>
           ${showRetry ? `<button type="button" class="retry-btn" onclick="event.stopPropagation(); retryMedia();">Retry Camera</button>` : ""}
         </div>
-        <div class="slot-badge">You</div>
+        <div class="slot-badge">You (UID: ${fixedUid})</div>
       `;
       if (!showRetry && localVideoTrack) {
         localVideoTrack.play(localSlot);
@@ -730,8 +754,7 @@
       if (fixedChannelName && fixedChannelName.trim().length > 0) {
         return fixedChannelName.trim();
       }
-      const poolIndex = Math.floor(Math.random() * 5) + 1;
-      return `${prefix}_ch${poolIndex}`;
+      return prefix;
     }
 
     function getFriendlyMediaError(err) {
@@ -819,7 +842,7 @@
       const callScreen = document.getElementById("callScreen");
       if (callScreen) callScreen.classList.add("active");
 
-      currentChannelName = allowNext ? getMatchChannelName(channelKey) : channelKey;
+      currentChannelName = getMatchChannelName(channelKey);
       await connectAgora(currentChannelName);
     }
 
@@ -864,7 +887,9 @@
           ? activeTempToken.trim()
           : null;
 
-        await rtcClient.join(AGORA_APP_ID, channelName, tokenToUse, null);
+        const uidToUse = (fixedUid !== null && fixedUid !== undefined) ? fixedUid : null;
+
+        await rtcClient.join(AGORA_APP_ID, channelName, tokenToUse, uidToUse);
 
         const mediaStatus = await acquireAndPublishMedia(rtcClient);
         const roomBadge = document.getElementById("roomBadge");
@@ -888,10 +913,10 @@
     }
 
     async function nextMatch() {
-      if (!isRandomQueue || isConnecting) return;
+      if (isConnecting) return;
       const roomBadge = document.getElementById("roomBadge");
-      if (roomBadge) roomBadge.innerText = `${currentLabel} • Next Match...`;
-      setRemoteMessage("Connecting to next user...");
+      if (roomBadge) roomBadge.innerText = `${currentLabel} • Reconnecting...`;
+      setRemoteMessage("Connecting to room...");
       currentChannelName = getMatchChannelName(currentModePrefix);
       await connectAgora(currentChannelName);
     }
@@ -963,6 +988,7 @@
       try {
         const savedToken = localStorage.getItem(TOKEN_STORAGE_KEY);
         const savedChannel = localStorage.getItem(CHANNEL_STORAGE_KEY);
+        const savedUid = localStorage.getItem(UID_STORAGE_KEY);
 
         if (savedToken) {
           activeTempToken = savedToken;
@@ -974,6 +1000,12 @@
           fixedChannelName = savedChannel;
           const channelInput = document.getElementById("customChannelInput");
           if (channelInput) channelInput.value = savedChannel;
+        }
+
+        if (savedUid) {
+          fixedUid = !isNaN(savedUid) ? parseInt(savedUid, 10) : savedUid;
+          const uidInput = document.getElementById("customUidInput");
+          if (uidInput) uidInput.value = savedUid;
         }
       } catch (_) {}
       updateConfigStatusUI();
