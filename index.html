@@ -291,13 +291,14 @@
       font-size: 0.85rem;
     }
 
+    /* FULLSCREEN CALL OVERLAY */
     .call-screen {
       display: none;
       position: fixed;
       inset: 0;
       width: 100vw;
       height: 100dvh;
-      background-color: #000;
+      background-color: #050811;
       z-index: 999;
       overflow: hidden;
     }
@@ -321,6 +322,8 @@
       display: flex;
       align-items: center;
       justify-content: center;
+      background-color: #050811;
+      overflow: hidden;
     }
 
     .video-slot video {
@@ -358,7 +361,7 @@
       padding: 2px 7px;
       border-radius: 6px;
       pointer-events: none;
-      z-index: 5;
+      z-index: 15;
     }
 
     .pip-stage .slot-badge {
@@ -366,28 +369,39 @@
       padding: 2px 5px;
     }
 
+    .placeholder-container {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      text-align: center;
+      z-index: 10;
+      background-color: #050811;
+    }
+
     .placeholder-label {
       color: #cbd5e1;
-      font-size: 0.85rem;
-      text-align: center;
-      padding: 12px;
+      font-size: 0.88rem;
       line-height: 1.45;
       pointer-events: none;
     }
 
     .pip-stage .placeholder-label {
       font-size: 0.68rem;
-      padding: 6px;
+      padding: 4px;
     }
 
     .retry-btn {
       margin-top: 10px;
-      padding: 7px 14px;
+      padding: 8px 16px;
       border-radius: 999px;
       border: none;
       background: var(--primary);
       color: #fff;
-      font-size: 0.78rem;
+      font-size: 0.8rem;
       font-weight: 700;
       cursor: pointer;
       pointer-events: auto;
@@ -402,7 +416,7 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      background: linear-gradient(to bottom, rgba(0, 0, 0, 0.72), transparent);
+      background: linear-gradient(to bottom, rgba(0, 0, 0, 0.75), transparent);
       z-index: 25;
     }
 
@@ -434,7 +448,7 @@
       justify-content: center;
       align-items: center;
       gap: 16px;
-      background: linear-gradient(to top, rgba(0, 0, 0, 0.82), transparent);
+      background: linear-gradient(to top, rgba(0, 0, 0, 0.85), transparent);
       z-index: 25;
       flex-wrap: nowrap;
     }
@@ -596,7 +610,7 @@
     <!-- Bottom Action Controls -->
     <div class="call-bottom-bar">
       <button class="action-btn btn-next" id="nextBtn" onclick="nextMatch()" style="display: none;">Next ⏭</button>
-      <button class="action-btn btn-end" onclick="leaveRoom()">End Call</button>
+      <button class="action-btn btn-end" onclick="leaveRoom(true)">End Call</button>
     </div>
   </div>
 
@@ -623,6 +637,7 @@
     let activeTempToken = null;
     let fixedChannelName = "demo-channel";
     let fixedUid = 1001;
+    let isCallActive = false;
 
     function updateConfigStatusUI() {
       const statusEl = document.getElementById("tokenStatusText");
@@ -689,22 +704,24 @@
 
     const localSlot = document.createElement("div");
     localSlot.className = "video-slot";
-    localSlot.innerHTML = `<div class="placeholder-label" id="localStatus">Starting Camera...</div><div class="slot-badge">You</div>`;
 
     const remoteSlot = document.createElement("div");
     remoteSlot.className = "video-slot";
-    remoteSlot.innerHTML = `<div class="placeholder-label" id="remoteStatus">Waiting for user...</div><div class="slot-badge" id="remoteBadge">Participant</div>`;
 
     function setLocalMessage(msg, showRetry = false) {
-      localSlot.innerHTML = `
-        <div class="placeholder-label" id="localStatus">
-          <div>${msg}</div>
-          ${showRetry ? `<button type="button" class="retry-btn" onclick="event.stopPropagation(); retryMedia();">Retry Camera</button>` : ""}
-        </div>
-        <div class="slot-badge">You (UID: ${fixedUid})</div>
-      `;
-      if (!showRetry && localVideoTrack) {
-        localVideoTrack.play(localSlot);
+      if (showRetry || msg) {
+        localSlot.innerHTML = `
+          <div class="placeholder-container">
+            <div class="placeholder-label">${msg}</div>
+            ${showRetry ? `<button type="button" class="retry-btn" onclick="event.stopPropagation(); retryMedia();">Retry Camera</button>` : ""}
+          </div>
+          <div class="slot-badge">You (UID: ${fixedUid})</div>
+        `;
+      } else {
+        localSlot.innerHTML = `<div class="slot-badge">You (UID: ${fixedUid})</div>`;
+        if (localVideoTrack) {
+          localVideoTrack.play(localSlot);
+        }
       }
     }
 
@@ -712,12 +729,17 @@
       const badgeText = remoteUsersList.length > 0 && remoteUsersList[0].uid
         ? `User ${String(remoteUsersList[0].uid).slice(-4)}`
         : "Participant";
-      remoteSlot.innerHTML = `
-        <div class="placeholder-label" id="remoteStatus">${msg}</div>
-        <div class="slot-badge" id="remoteBadge">${badgeText}</div>
-      `;
+
       if (remoteUsersList.length > 0 && remoteUsersList[0].videoTrack) {
+        remoteSlot.innerHTML = `<div class="slot-badge" id="remoteBadge">${badgeText}</div>`;
         remoteUsersList[0].videoTrack.play(remoteSlot);
+      } else {
+        remoteSlot.innerHTML = `
+          <div class="placeholder-container">
+            <div class="placeholder-label" id="remoteStatus">${msg}</div>
+          </div>
+          <div class="slot-badge" id="remoteBadge">${badgeText}</div>
+        `;
       }
     }
 
@@ -737,10 +759,10 @@
         pipStage.appendChild(remoteSlot);
       }
 
-      if (localVideoTrack) {
+      if (localVideoTrack && !localSlot.querySelector('.placeholder-container')) {
         localVideoTrack.play(localSlot);
       }
-      if (remoteUsersList.length > 0 && remoteUsersList[0].videoTrack) {
+      if (remoteUsersList.length > 0 && remoteUsersList[0].videoTrack && !remoteSlot.querySelector('.placeholder-container')) {
         remoteUsersList[0].videoTrack.play(remoteSlot);
       }
     }
@@ -835,12 +857,19 @@
 
       if (nextBtn) nextBtn.style.display = allowNext ? "inline-flex" : "none";
       if (roomBadge) roomBadge.innerText = `${label} • Connecting...`;
+      
       setLocalMessage("Starting Camera...", false);
       setRemoteMessage(allowNext ? "Searching for match..." : "Waiting for participants...");
 
       renderViewLayout();
       const callScreen = document.getElementById("callScreen");
       if (callScreen) callScreen.classList.add("active");
+
+      // Register History state for Back button support
+      if (!isCallActive) {
+        isCallActive = true;
+        history.pushState({ callActive: true }, "");
+      }
 
       currentChannelName = getMatchChannelName(channelKey);
       await connectAgora(currentChannelName);
@@ -923,27 +952,59 @@
 
     async function cleanupAgoraOnly() {
       remoteUsersList = [];
+      
+      // Explicitly STOP and CLOSE Camera & Mic tracks
       if (localAudioTrack) {
-        localAudioTrack.stop();
-        localAudioTrack.close();
+        try {
+          localAudioTrack.stop();
+          localAudioTrack.close();
+        } catch (_) {}
         localAudioTrack = null;
       }
       if (localVideoTrack) {
-        localVideoTrack.stop();
-        localVideoTrack.close();
+        try {
+          localVideoTrack.stop();
+          localVideoTrack.close();
+        } catch (_) {}
         localVideoTrack = null;
       }
+
       if (rtcClient) {
-        await rtcClient.leave();
+        try {
+          await rtcClient.leave();
+        } catch (_) {}
         rtcClient = null;
       }
     }
 
-    async function leaveRoom() {
+    async function leaveRoom(triggerHistoryBack = true) {
       const callScreen = document.getElementById("callScreen");
       if (callScreen) callScreen.classList.remove("active");
+
       await cleanupAgoraOnly();
+
+      if (isCallActive) {
+        isCallActive = false;
+        if (triggerHistoryBack && history.state && history.state.callActive) {
+          history.back();
+        }
+      }
     }
+
+    // Handle Browser / Mobile Hardware Back Button
+    window.addEventListener("popstate", (event) => {
+      if (isCallActive) {
+        leaveRoom(false);
+      }
+    });
+
+    // Cleanup on tab close / reload
+    window.addEventListener("pagehide", () => {
+      cleanupAgoraOnly();
+    });
+    window.addEventListener("beforeunload", () => {
+      cleanupAgoraOnly();
+    });
 
     function createPrivate() {
       const code = "priv_" + Math.random().toString(36).substring(2, 8);
