@@ -38,7 +38,6 @@
       overflow-x: hidden;
     }
 
-    /* Header */
     header {
       background-color: var(--card-bg);
       border-bottom: 1px solid var(--border);
@@ -90,7 +89,7 @@
 
     .hero {
       text-align: center;
-      margin-bottom: 2rem;
+      margin-bottom: 1.5rem;
     }
 
     .hero h1 {
@@ -105,6 +104,75 @@
       font-size: 0.92rem;
       max-width: 580px;
       margin: 0 auto;
+    }
+
+    .token-box {
+      background-color: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 1rem 1.25rem;
+      margin-bottom: 2rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+
+    .token-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .token-title {
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: #fbbf24;
+    }
+
+    .token-hint {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
+    .token-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .input {
+      flex: 1;
+      min-width: 200px;
+      padding: 0.7rem 0.9rem;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background-color: var(--bg-color);
+      color: var(--text-main);
+      font-size: 0.88rem;
+      outline: none;
+    }
+
+    .input:focus {
+      border-color: var(--primary);
+    }
+
+    .btn-small {
+      padding: 0.7rem 1rem;
+      border: none;
+      border-radius: 10px;
+      font-weight: 700;
+      font-size: 0.84rem;
+      cursor: pointer;
+      color: #fff;
+      background-color: #334155;
+      white-space: nowrap;
+    }
+
+    .btn-small.save {
+      background-color: var(--accent);
+      color: #06281e;
     }
 
     .section-title {
@@ -170,13 +238,14 @@
 
     .btn-green {
       background-color: var(--accent);
+      color: #06281e;
+      font-weight: 700;
     }
 
     .btn-secondary {
       background-color: #334155;
     }
 
-    /* Private Room Box */
     .private-box {
       background-color: var(--card-bg);
       border: 1px solid var(--border);
@@ -210,21 +279,6 @@
       gap: 8px;
     }
 
-    .input {
-      flex: 1;
-      padding: 0.72rem 0.9rem;
-      border-radius: 10px;
-      border: 1px solid var(--border);
-      background-color: var(--bg-color);
-      color: var(--text-main);
-      font-size: 0.9rem;
-      outline: none;
-    }
-
-    .input:focus {
-      border-color: var(--primary);
-    }
-
     .btn-copy {
       width: auto;
       padding: 0 1rem;
@@ -233,7 +287,6 @@
       font-size: 0.85rem;
     }
 
-    /* FULLSCREEN CALL OVERLAY */
     .call-screen {
       display: none;
       position: fixed;
@@ -433,6 +486,30 @@
       <p>Join random public video rooms or create a private invite room with low-heat mobile performance.</p>
     </section>
 
+    <!-- Temp Token & Channel Config for Testing -->
+    <section class="token-box">
+      <div class="token-header">
+        <span class="token-title">Agora Testing Config (Temp Token & Fixed Channel)</span>
+        <span class="token-hint" id="tokenStatusText">No Temp Token set (using null)</span>
+      </div>
+      <div class="token-row">
+        <input
+          type="text"
+          id="customChannelInput"
+          class="input"
+          placeholder="Fixed Channel Name (e.g. room1 - optional for Temp Token)"
+        />
+        <input
+          type="text"
+          id="tempTokenInput"
+          class="input"
+          placeholder="Paste Agora Temp Token here"
+        />
+        <button type="button" class="btn-small save" onclick="saveTempConfig()">Save Config</button>
+        <button type="button" class="btn-small" onclick="clearTempConfig()">Clear</button>
+      </div>
+    </section>
+
     <div class="section-title">Public Random Rooms</div>
     <div class="grid-4">
       <div class="card">
@@ -515,6 +592,8 @@
 
   <script>
     const AGORA_APP_ID = "100128ac5f184dc296e6e135d41162c4";
+    const TOKEN_STORAGE_KEY = "agora_temp_token_test";
+    const CHANNEL_STORAGE_KEY = "agora_custom_channel_test";
 
     let rtcClient = null;
     let localAudioTrack = null;
@@ -526,6 +605,63 @@
     let isRandomQueue = false;
     let remoteUsersList = [];
     let isConnecting = false;
+    let activeTempToken = null;
+    let fixedChannelName = null;
+
+    function updateConfigStatusUI() {
+      const statusEl = document.getElementById("tokenStatusText");
+      if (!statusEl) return;
+      let msg = [];
+      if (fixedChannelName) msg.push(`Channel: ${fixedChannelName}`);
+      if (activeTempToken) msg.push("Token: Saved");
+
+      if (msg.length > 0) {
+        statusEl.innerText = msg.join(" | ");
+        statusEl.style.color = "#10b981";
+      } else {
+        statusEl.innerText = "No Temp Token or Fixed Channel set (using random channels & null token)";
+        statusEl.style.color = "#94a3b8";
+      }
+    }
+
+    function saveTempConfig() {
+      const tokenInput = document.getElementById("tempTokenInput");
+      const channelInput = document.getElementById("customChannelInput");
+
+      const tVal = tokenInput ? tokenInput.value.trim() : "";
+      const cVal = channelInput ? channelInput.value.trim() : "";
+
+      activeTempToken = tVal ? tVal : null;
+      fixedChannelName = cVal ? cVal : null;
+
+      try {
+        if (tVal) localStorage.setItem(TOKEN_STORAGE_KEY, tVal);
+        else localStorage.removeItem(TOKEN_STORAGE_KEY);
+
+        if (cVal) localStorage.setItem(CHANNEL_STORAGE_KEY, cVal);
+        else localStorage.removeItem(CHANNEL_STORAGE_KEY);
+      } catch (_) {}
+
+      updateConfigStatusUI();
+      alert("Configuration saved successfully!");
+    }
+
+    function clearTempConfig() {
+      activeTempToken = null;
+      fixedChannelName = null;
+
+      const tokenInput = document.getElementById("tempTokenInput");
+      const channelInput = document.getElementById("customChannelInput");
+      if (tokenInput) tokenInput.value = "";
+      if (channelInput) channelInput.value = "";
+
+      try {
+        localStorage.removeItem(TOKEN_STORAGE_KEY);
+        localStorage.removeItem(CHANNEL_STORAGE_KEY);
+      } catch (_) {}
+
+      updateConfigStatusUI();
+    }
 
     const localSlot = document.createElement("div");
     localSlot.className = "video-slot";
@@ -591,6 +727,9 @@
     }
 
     function getMatchChannelName(prefix) {
+      if (fixedChannelName && fixedChannelName.trim().length > 0) {
+        return fixedChannelName.trim();
+      }
       const poolIndex = Math.floor(Math.random() * 5) + 1;
       return `${prefix}_ch${poolIndex}`;
     }
@@ -607,13 +746,12 @@
         return "Camera is busy in another app";
       }
       if (code.includes("DYNAMIC_KEY") || code.includes("INVALID_TOKEN") || code.includes("CAN_NOT_GET_GATEWAY_SERVER")) {
-        return "Agora channel/token configuration check needed";
+        return "Invalid or expired Temp Token for this channel/UID";
       }
       return "Camera permission denied or unavailable";
     }
 
     async function acquireAndPublishMedia(client) {
-      // Try audio + video first; if camera is busy/unavailable, still try audio so call doesn't completely fail
       try {
         [localAudioTrack, localVideoTrack] = await AgoraRTC.createMicrophoneAndCameraTracks(
           { encoderConfig: "speech_low_quality" },
@@ -722,7 +860,11 @@
           setRemoteMessage(isRandomQueue ? "User left. Tap Next for new match." : "User left the room.");
         });
 
-        await rtcClient.join(AGORA_APP_ID, channelName, null, null);
+        const tokenToUse = (activeTempToken && activeTempToken.trim().length > 0)
+          ? activeTempToken.trim()
+          : null;
+
+        await rtcClient.join(AGORA_APP_ID, channelName, tokenToUse, null);
 
         const mediaStatus = await acquireAndPublishMedia(rtcClient);
         const roomBadge = document.getElementById("roomBadge");
@@ -818,6 +960,24 @@
     }
 
     window.addEventListener("DOMContentLoaded", () => {
+      try {
+        const savedToken = localStorage.getItem(TOKEN_STORAGE_KEY);
+        const savedChannel = localStorage.getItem(CHANNEL_STORAGE_KEY);
+
+        if (savedToken) {
+          activeTempToken = savedToken;
+          const tokenInput = document.getElementById("tempTokenInput");
+          if (tokenInput) tokenInput.value = savedToken;
+        }
+
+        if (savedChannel) {
+          fixedChannelName = savedChannel;
+          const channelInput = document.getElementById("customChannelInput");
+          if (channelInput) channelInput.value = savedChannel;
+        }
+      } catch (_) {}
+      updateConfigStatusUI();
+
       const params = new URLSearchParams(window.location.search);
       const roomParam = params.get("room");
       if (roomParam) {
